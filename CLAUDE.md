@@ -369,3 +369,11 @@ Ogni sezione si prova su `http://localhost:8000` con i fogli veri, poi si pubbli
 - Dopo ogni modifica: prova in locale, poi commit con un messaggio in italiano chiaro e push su `main` (GitHub Pages pubblica da solo).
 - Aggiorna questo file quando cambia una decisione.
 - Non toccare i fogli Google dell'utente: l'app li legge soltanto.
+
+### Regole su Google Drive (26 novembre 2026)
+
+- Claude non accede mai a Google Drive, Docs o Sheets di Filippo, con nessuno strumento (connettori, MCP, script, chiamate API, nemmeno dall'app aperta nel browser), e non chiede mai di fare il login a Google: per sviluppare basta il codice.
+- Le prove su Drive le fa Filippo dall'app. Se serve vedere un template o uno Sheet, si chiede a lui di scaricarlo o di mandare uno screenshot. Le modifiche ai template le fa lui, con istruzioni precise.
+- Claude non cestina, elimina, sposta né rinomina file su Drive per nessun motivo, nemmeno file di prova o doppioni.
+- Lo scope in `config.js` resta `https://www.googleapis.com/auth/drive.file`.
+- Nell'app non si aggiungono funzioni che cestinano o eliminano file, se non per i file creati dall'app stessa e solo dopo averlo chiesto a Filippo. Quelle che esistono già: le prove precedenti in "Prove template" (`provaTemplate` in `js/app.js`), la copia rimasta a metà se la generazione si interrompe (`js/genera.js`), il listino o l'inventario precedente quando si rigenera (`js/liste.js`).
