@@ -10,3 +10,6 @@ template/*.docx
 
 # PDF veri di Fiscozen per le prove: contengono dati dei clienti
 esempi-fiscozen/
+
+# ID dei file master (Drive): restano solo su questo computer
+CLAUDE.local.md

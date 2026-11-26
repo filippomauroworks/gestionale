@@ -2,7 +2,7 @@
    Cartella "Gestionale FM — dati" creata dall'app, con impostazioni.json e registro.json.
    Essendo file creati dall'app, si ritrovano da ogni dispositivo cercandoli per nome. */
 
-import { cercaPerNome, creaCartella, creaJSON, leggiJSON, aggiornaJSON, MIME_CARTELLA } from "./drive.js";
+import { cercaPerNome, creaCartella, creaJSON, leggiJSON, aggiornaJSON, impostaProtetti, MIME_CARTELLA } from "./drive.js";
 import { store, debounce } from "./util.js";
 
 export const NOME_CARTELLA = "Gestionale FM — dati";
@@ -72,6 +72,9 @@ export async function caricaDati(){
     apriJSON("registro.json", REGISTRO_BASE)
   ]);
   store.set("fm-tema", stato.impostazioni.tema);
+  // File master: tutto ciò che è collegato in Impostazioni. Dati dell'app: la sua cartella e i suoi JSON.
+  impostaProtetti(() => new Set(Object.values(stato.impostazioni?.file || {}).map(f => f.id).filter(Boolean)),
+    () => new Set([stato.cartella, ...Object.values(stato.ids)].filter(Boolean)));
   return {primoAvvio};
 }
 

@@ -8,7 +8,7 @@ import { clienti, listino, righeCliente, ricarica, eClienteEsterno } from "./ana
 import { prossimoCodice, prossimaVersione, registra, documenti, trova, datiVersione } from "./registro.js";
 import { cartellaCliente, generaDocumento } from "./genera.js";
 import { togliIntestazione } from "./impagina.js";
-import { cercaPerNome, creaCartella, cestina, MIME_CARTELLA } from "./drive.js";
+import { cercaPerNome, creaCartella, archivia, MIME_CARTELLA } from "./drive.js";
 import { articoloManuale, elencoManuali, nuovoManuale, togliManuale, copiaManuali, erroreManuali, campoNome, campoPrezzo, tastoTogli, tastoAggiungi } from "./manuali.js";
 import { nomeFile, nomeCartellaCliente } from "./nomi.js";
 import { rigaDocumento, filtra, linkDoc, scaricaPdf } from "./elenco.js";
@@ -493,8 +493,15 @@ async function scaricaListino(tipo){
     const nome = inv ? `Inventario_FilippoMauro_${oggi()}` : `${tipo === "completo" ? "Listino" : "ListinoNoleggio"}_FilippoMauro_${dal}`;
     passo("Preparo la cartella");
     const cart = (await cercaPerNome("Listini e inventario", {parent: stato.cartella, mime: MIME_CARTELLA}))[0] || await creaCartella("Listini e inventario", stato.cartella);
-    // Lo stesso listino rigenerato sostituisce il precedente (che va nel cestino).
-    for (const vecchio of [...await cercaPerNome(nome, {parent: cart.id}), ...await cercaPerNome(nome + ".pdf", {parent: cart.id})]) await cestina(vecchio.id);
+    // Lo stesso listino rigenerato prende il posto del precedente, che non va nel cestino: si rinomina
+    // con la data di oggi e si sposta nella sottocartella "Archivio".
+    const vecchi = [...await cercaPerNome(nome, {parent: cart.id}), ...await cercaPerNome(nome + ".pdf", {parent: cart.id})];
+    if (vecchi.length){
+      passo("Archivio la versione precedente");
+      const arch = (await cercaPerNome("Archivio", {parent: cart.id, mime: MIME_CARTELLA}))[0] || await creaCartella("Archivio", cart.id);
+      const quando = new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "_").replace(":", "-");
+      for (const v of vecchi) await archivia(v.id, cart.id, arch.id, v.name.replace(/(\.pdf)?$/, `_archiviato_${quando}$1`));
+    }
     const r = await generaDocumento({template: tpl.id, cartella: cart.id, nome, dati}, passo);
     passo("Scarico il PDF");
     await scaricaPdf(r.pdf.id, nome);

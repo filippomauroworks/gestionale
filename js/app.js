@@ -12,7 +12,7 @@ import { apriModifica, caricaPdf } from "./riapertura.js";
 import { rigaDocumento, scaricaPdf } from "./elenco.js";
 import { copia } from "./procedura.js";
 import { preparaAccesso, preparaPicker, accedi, esci, haToken, scegli, SessioneScaduta } from "./google.js";
-import { info, cerca, cercaPerNome, creaCartella, cestina, MIME_CARTELLA } from "./drive.js";
+import { info, cerca, cercaPerNome, creaCartella, cestinaControllato, MIME_CARTELLA } from "./drive.js";
 import { cartellaCliente, generaDocumento } from "./genera.js";
 import { nomeFile } from "./nomi.js";
 import { PROVE } from "./esempi.js";
@@ -210,8 +210,9 @@ async function provaTemplate(){
   try {
     const radice = (await cercaPerNome("Prove template", {parent: stato.cartella, mime: MIME_CARTELLA}))[0] || await creaCartella("Prove template", stato.cartella);
     const cartella = await cartellaCliente(radice.id, {id: "CLI-000", nome: "Cliente di prova"});
-    // Le prove precedenti vanno nel cestino, così restano solo quelle nuove.
-    for (const f of await cerca(`'${cartella.id}' in parents`)) await cestina(f.id);
+    // Le prove precedenti vanno nel cestino, così restano solo quelle nuove: solo i file in questa
+    // cartella di "Prove template", mai un file master (il controllo è in cestinaControllato).
+    for (const f of await cerca(`'${cartella.id}' in parents`)) await cestinaControllato(f.id, cartella.id).catch(e => console.warn("Prova non cestinata:", f.name, e.message));
     for (const [i, p] of PROVE.entries()){
       const e = esitiProve[i];
       if (e.stato === "salta") continue;

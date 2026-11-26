@@ -58,10 +58,38 @@ export function copia(id, nome, parent){
   });
 }
 
-// Sposta nel cestino di Drive (recuperabile per 30 giorni).
-export const cestina = id => api(`${D}/${encodeURIComponent(id)}?fields=id`, {
-  method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({trashed: true})
-});
+/* ---------- File protetti ----------
+   I file master (fogli, template, cartelle d'archivio, cartella e JSON dell'app) non si cestinano,
+   non si spostano e non si rinominano mai; fogli e template non si sovrascrivono. Gli ID arrivano
+   dalle Impostazioni (dati.js li passa qui dopo l'accesso): nel codice non ci sono ID. */
+let master = () => new Set(), datiApp = () => new Set();
+export function impostaProtetti(m, d){ master = m; datiApp = d; }
+const protetto = id => master().has(id) || datiApp().has(id);
+export class FileProtetto extends Error {}
+
+// Prima di toccare un file: non dev'essere protetto e deve stare nella cartella prevista.
+async function controlla(id, cartella){
+  if (!id || protetto(id)) throw new FileProtetto("File protetto: l’app non lo cestina né lo sposta.");
+  const m = await api(`${D}/${encodeURIComponent(id)}?fields=id,parents`);
+  if (!cartella || !(m.parents || []).includes(cartella)) throw new FileProtetto("Il file non è nella cartella prevista: l’app non lo tocca.");
+}
+
+/* Sposta nel cestino (recuperabile per 30 giorni) un file creato dall'app, solo se sta nella cartella
+   prevista e non è un file master. Si usa solo per le prove vecchie e per la copia rimasta a metà. */
+export async function cestinaControllato(id, cartella){
+  await controlla(id, cartella);
+  return api(`${D}/${encodeURIComponent(id)}?fields=id`, {
+    method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({trashed: true})
+  });
+}
+
+// Sposta un file dell'app da una cartella a un'altra, con un nome nuovo (es. il listino precedente in "Archivio").
+export async function archivia(id, da, a, nome){
+  await controlla(id, da);
+  return api(`${D}/${encodeURIComponent(id)}?addParents=${encodeURIComponent(a)}&removeParents=${encodeURIComponent(da)}&fields=id,name`, {
+    method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify({name: nome})
+  });
+}
 
 export async function esportaPdf(id){
   const r = await api(`${D}/${encodeURIComponent(id)}/export?mimeType=application/pdf`, {raw: true});
@@ -82,6 +110,8 @@ export function caricaFile(nome, parent, blob, mime){
 }
 
 export function aggiornaJSON(id, dati){
+  // Si riscrivono solo i JSON dell'app (impostazioni, registro, dati dei documenti), mai un file master.
+  if (master().has(id)) return Promise.reject(new FileProtetto("File protetto: l’app non lo sovrascrive."));
   return api(`${U}/${encodeURIComponent(id)}?uploadType=media&fields=id`, {
     method: "PATCH",
     headers: {"Content-Type": "application/json; charset=UTF-8"},

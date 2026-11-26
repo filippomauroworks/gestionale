@@ -376,4 +376,22 @@ Ogni sezione si prova su `http://localhost:8000` con i fogli veri, poi si pubbli
 - Le prove su Drive le fa Filippo dall'app. Se serve vedere un template o uno Sheet, si chiede a lui di scaricarlo o di mandare uno screenshot. Le modifiche ai template le fa lui, con istruzioni precise.
 - Claude non cestina, elimina, sposta né rinomina file su Drive per nessun motivo, nemmeno file di prova o doppioni.
 - Lo scope in `config.js` resta `https://www.googleapis.com/auth/drive.file`.
-- Nell'app non si aggiungono funzioni che cestinano o eliminano file, se non per i file creati dall'app stessa e solo dopo averlo chiesto a Filippo. Quelle che esistono già: le prove precedenti in "Prove template" (`provaTemplate` in `js/app.js`), la copia rimasta a metà se la generazione si interrompe (`js/genera.js`), il listino o l'inventario precedente quando si rigenera (`js/liste.js`).
+- Nell'app non si aggiungono funzioni che cestinano o eliminano file, se non per i file creati dall'app stessa e solo dopo averlo chiesto a Filippo. Quelle che ci sono (decise il 26 novembre 2026), tutte in `js/drive.js`:
+  - `cestinaControllato(id, cartella)`: cestina solo se il file non è un master e sta nella cartella prevista. La usano solo le prove precedenti in "Prove template" (`provaTemplate` in `js/app.js`) e la copia rimasta a metà quando una generazione si interrompe (`js/genera.js`, cartella di destinazione).
+  - `archivia(id, da, a, nome)`: listini e inventario rigenerati non vanno mai nel cestino; la versione precedente si rinomina con `_archiviato_AAAA-MM-GG_HH-MM` e si sposta nella sottocartella "Archivio" di "Listini e inventario" (`js/liste.js`).
+  - `aggiornaJSON` rifiuta gli ID dei file master: si riscrivono solo i JSON dell'app.
+  - Non c'è più una funzione `cestina` libera: chi deve cestinare passa da `cestinaControllato`.
+
+### File master protetti
+
+Né l'app né Claude possono mai cestinarli, rinominarli, spostarli o sovrascriverli, nemmeno durante i test: per testare si lavora su una copia.
+
+| File | Ruolo | Dove trovarne l'ID |
+|---|---|---|
+| Sheet Attrezzatura, cioè il listino prezzi ("Listino prezzi") | Database di attrezzatura, servizi, kit, Officina 38, I miei link | Impostazioni → Sheet Attrezzatura |
+| Sheet Clienti ("Lista clienti") | Database di clienti e conti | Impostazioni → Sheet Clienti |
+| Ogni altro foglio collegato in Impostazioni | Database | Impostazioni |
+| Gli 8 template e le 4 cartelle d'archivio | Modelli e archivi | Impostazioni |
+| Cartella "Gestionale FM — dati", `impostazioni.json`, `registro.json` | Dati dell'app (l'app riscrive i due JSON a ogni salvataggio: è normale) | Drive |
+
+Gli ID non vanno in questo file, che sta nel repository pubblico: sono in `CLAUDE.local.md` (escluso da git, letto da Claude Code in questa cartella). Nell'app la protezione usa gli ID collegati in Impostazioni (`impostaProtetti` in `js/dati.js`), senza ID scritti nel codice.
