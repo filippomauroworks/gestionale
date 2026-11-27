@@ -1,8 +1,8 @@
 /* ---------- Copie di cortesia ----------
    Dal PDF di Fiscozen: pdf.js estrae il testo, l'app riconosce numero, data,
-   destinatario, righe, rivalsa, bollo, totale, intestatario, IBAN, scadenza e note
-   (CLAUDE.md, 5.4). Tutto si controlla in una schermata di verifica: se righe +
-   rivalsa + bollo non fanno il totale, la generazione è bloccata. */
+   destinatario, righe, rivalsa, bollo, totale, modalità di pagamento e note, riportati esattamente come nel PDF
+   (CLAUDE.md, 5.4). La schermata di verifica mostra i dati letti e li lascia correggere, senza controlli
+   sul contenuto: il PDF di Fiscozen è giusto per definizione. */
 
 import { $, esc, toast, modal, closeModal } from "./util.js";
 import { stato } from "./dati.js";
@@ -16,7 +16,6 @@ import { selezione, avanzamento } from "./procedura.js";
 import { centesimi, eur, cifraCampo } from "./calcoli.js";
 import { caricaPdfjs } from "./impagina.js";
 
-const NOTA_BASE = "Operazione in franchigia da IVA ai sensi dell’art. 1, commi 54-89, L. 190/2014 (regime forfettario). Imposta di bollo assolta in modo virtuale.";
 
 let C = null;        // clienti e conti dal foglio
 let D = null;        // dati letti e corretti nella verifica
@@ -51,7 +50,7 @@ export async function testoPdf(file){
     };
     for (const g of gruppi){
       g.pezzi.sort((a, b) => a.x - b.x);
-      righe.push({t: unisci(g.pezzi), sx: unisci(g.pezzi.filter(p => p.x < meta)), dx: unisci(g.pezzi.filter(p => p.x >= meta))});
+      righe.push({t: unisci(g.pezzi), sx: unisci(g.pezzi.filter(p => p.x < meta)), dx: unisci(g.pezzi.filter(p => p.x >= meta)), y: g.y, pag: n});
     }
   }
   return righe.filter(r => r.t);
@@ -60,8 +59,6 @@ export async function testoPdf(file){
 const IMPORTO = /(?:€\s*)?(-?\d{1,3}(?:\.\d{3})*,\d{2})(?:\s*€)?/;
 const importoIn = s => { const m = s.match(new RegExp(IMPORTO.source + "\\s*$")); return m ? m[1] : null; };
 const dataIso = s => { const m = s.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; };
-// "P.IVA: 12307510011" → "P.IVA 12307510011"; "C.F.: XYZ" → "C.F. XYZ"
-const etichetta = s => s.replace(/^(p\.?\s*iva|c\.?\s*f\.?|codice fiscale)\s*:\s*/i, (m, e) => /iva/i.test(e) ? "P.IVA " : "C.F. ");
 
 /* Riconoscimento dei campi, tarato sulle copie di cortesia di Fiscozen:
    "Fattura # 25/2026  22/06/2026" in alto, emittente a sinistra e "Destinatario:" a destra,
@@ -69,20 +66,14 @@ const etichetta = s => s.replace(/^(p\.?\s*iva|c\.?\s*f\.?|codice fiscale)\s*:\s
    Rivalsa e bollo si leggono se ci sono; quello che non si trova resta vuoto. */
 export function leggiFattura(righe){
   const T = righe.map(r => r.t), tutto = T.join("\n");
-  const D = {righe: [], dest: ["", "", "", ""], note: "", intestatario: "", iban: "", scadenza: "", riv: "", bollo: "", totale: "", num: "", data: "", piva: "", cf: ""};
+  // La copia riporta esattamente il contenuto del PDF: quello che manca resta vuoto, niente si aggiunge.
+  const D = {righe: [], dest: ["", "", "", ""], note: "", pagamento: "", riv: "", bollo: "", totale: "", num: "", data: "", piva: "", cf: ""};
   // Numero e data: nella riga "Fattura"
   const rf = T.find(r => /^fattura\b/i.test(r)) || "";
   let m = rf.match(/(\d+)\s*\/\s*(\d{4})(?![\/\d])/) || tutto.match(/fattura[\s|#:n°.]*(\d+)\s*\/\s*(\d{4})/i);
   if (m) D.num = `${+m[1]}/${m[2]}`;
   m = rf.match(/(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4})/) || tutto.match(/(?:data(?:\s+(?:fattura|documento|emissione))?|del)\s*:?\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4})/i);
   if (m) D.data = dataIso(m[1]);
-  // IBAN, intestatario, scadenza
-  m = tutto.replace(/[ \u00a0]/g, "").match(/IBAN:?([A-Z]{2}\d{2}[A-Z0-9]{11,30})/i);
-  if (m) D.iban = m[1].toUpperCase();
-  m = tutto.match(/(?:intestat[oa]|beneficiario)\s*(?:a)?\s*:?\s*([^\n|]+)/i);
-  if (m) D.intestatario = m[1].trim();
-  m = tutto.match(/(?:scadenza|da saldare entro|entro il)\s*(?:il)?\s*:?\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4})/i);
-  if (m) D.scadenza = dataIso(m[1]);
   // Totali: dall'ultima riga che li nomina
   const ultimaCon = re => { for (let i = T.length - 1; i >= 0; i--) if (re.test(T[i])){ const v = importoIn(T[i]) || (T[i + 1] && importoIn(T[i + 1])); if (v) return v; } return ""; };
   D.riv = ultimaCon(/rivalsa|contributo\s+(?:integrativo|previdenziale)|inps/i);
@@ -100,7 +91,9 @@ export function leggiFattura(righe){
     const ids = blocco.slice(1).filter(x => /^(p\.?\s*iva|c\.?\s*f\.?|codice fiscale)/i.test(x));
     // Codice destinatario (SDI) e PEC non vanno nella copia di cortesia.
     const indirizzo = blocco.slice(1).filter(x => !ids.includes(x) && !/^(codice\s+(destinatario|sdi)|sdi\b|pec\b)/i.test(x));
-    D.dest = [blocco[0] || "", ids.map(etichetta).join(" · "), indirizzo.join(", "), ""];
+    // Righe come nel PDF, senza togliere i due punti né aggiungere virgole: ogni a capo resta un a capo.
+    // Stesso ordine del PDF: nome, indirizzo, poi P.IVA e C.F.
+    D.dest = [blocco[0] || "", indirizzo.join("\n"), ids.join("\n"), ""];
     for (const x of ids){
       const v = x.replace(/^.*?:\s*/, "").replace(/\s/g, "").toUpperCase().replace(/^IT(?=\d{11}$)/, "");
       if (/iva/i.test(x)) D.piva = v; else D.cf = v;
@@ -117,13 +110,18 @@ export function leggiFattura(righe){
       else if (!imp && testo && D.righe.length) D.righe[D.righe.length - 1].desc += " " + testo;
     }
   }
-  // Note: colonna destra sotto l'intestazione "Note"
+  // Modalità di pagamento: colonna sinistra sotto il titolo, riga per riga, così com'è (es. "Bonifico",
+  // "Intestato a: …", "IBAN: …", "Da saldare entro il …"; per i contanti solo quello che c'è).
+  const iPag = righe.findIndex(r => /^modalit[àa] di pagamento$/i.test(r.sx));
+  if (iPag >= 0) D.pagamento = righe.slice(iPag + 1).filter(r => r.pag === righe[iPag].pag).map(r => r.sx).filter(Boolean).join("\n");
+  // Note: colonna destra sotto "Note". Le righe spezzate dall'impaginazione si riuniscono con uno spazio;
+  // uno stacco più largo tra due righe è un paragrafo nuovo (a capo). Nessun punto o testo aggiunto.
   const iNote = righe.findIndex(r => /^note$/i.test(r.dx));
-  // Una riga che comincia con la maiuscola dopo una senza punto finale è un paragrafo nuovo: ci va il punto.
-  if (iNote >= 0) D.note = righe.slice(iNote + 1).map(r => r.dx).filter(Boolean)
-    .reduce((s, x) => !s ? x : s + (/[.:;!?]$/.test(s) || !/^[A-ZÀ-Ý]/.test(x) ? " " : ". ") + x, "").replace(/\s+/g, " ").trim();
-  if (D.note && !/[.!?]$/.test(D.note)) D.note += ".";
-  if (!D.note) D.note = NOTA_BASE;
+  if (iNote >= 0){
+    const nr = righe.slice(iNote + 1).filter(r => r.dx && r.pag === righe[iNote].pag);
+    const stacchi = nr.slice(1).map((r, i) => nr[i].y - r.y), passo = Math.min(...stacchi.filter(x => x > 0), Infinity);
+    D.note = nr.reduce((s, r, i) => !i ? r.dx : s + (stacchi[i - 1] > passo * 1.3 ? "\n" : " ") + r.dx, "");
+  }
   return D;
 }
 
@@ -160,9 +158,7 @@ export async function apri(file, versione){
     // Cliente dalla P.IVA o dal C.F.
     const pulisci = s => String(s || "").replace(/\s/g, "").toUpperCase().replace(/^IT/, "");
     const cli = C.clienti.find(c => (l.piva && pulisci(c.piva) === l.piva) || (l.cf && pulisci(c.cf) === l.cf));
-    const conto = C.conti.find(k => k.iban.replace(/\s/g, "") === l.iban.replace(/\s/g, ""));
-    D = Object.assign(l, {file: file.name, testo: righe.map(r => r.t), ver: versione || null, cli: cli?.id || "", riconosciuto: !!cli,
-      intestatario: l.intestatario || conto?.intestatario || ""});
+    D = Object.assign(l, {file: file.name, testo: righe.map(r => r.t), ver: versione || null, cli: cli?.id || "", riconosciuto: !!cli});
     if (!D.righe.length) D.righe = [{desc: "", imp: ""}];
     closeModal();
     if (location.hash === "#cortesia-verifica") window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = "cortesia-verifica";
@@ -170,12 +166,6 @@ export async function apri(file, versione){
 }
 
 /* ---------- Verifica ---------- */
-const verso = () => {
-  if (!D) return null;
-  const somma = D.righe.reduce((s, r) => s + (centesimi(r.imp) || 0), 0) + (centesimi(D.riv) || 0) + (centesimi(D.bollo) || 0);
-  const tot = centesimi(D.totale) || 0;
-  return {somma, tot, ok: tot > 0 && somma === tot};
-};
 const codiceDi = num => String(num || "").replace(/\s/g, "");
 // Versione esistente a cui agganciarsi: quella scelta con "Nuova versione", o lo stesso numero già in archivio.
 const bersaglio = () => D.ver ? trova(D.ver, "CDC") : trova(codiceDi(D.num), "CDC");
@@ -186,26 +176,23 @@ export function vistaVerifica(){
   const L4 = stato.impostazioni.etichetta4;
   return `<div class="page" style="max-width:760px">
     <a class="wiz-back" href="#cortesia">‹ Copie di cortesia</a>
-    <div class="page-head" style="margin-top:8px"><div><h1>${D.ver ? `Nuova versione della ${esc(D.ver)}` : "Verifica i dati"}</h1><p>Letti da <span class="fname">${esc(D.file)}</span>. Controlla e correggi prima di generare.</p></div></div>
+    <div class="page-head" style="margin-top:8px"><div><h1>${D.ver ? `Nuova versione della ${esc(D.ver)}` : "Verifica i dati"}</h1><p>Letti da <span class="fname">${esc(D.file)}</span> e riportati così come sono: un campo vuoto nel PDF resta vuoto nella copia.</p></div></div>
     <h3 class="grp">Fattura</h3>
     <div class="row2">${campo("num", "Numero", `placeholder="38/2026" style="max-width:140px"`)}<label class="f"><span>Data</span><input class="inp" type="date" data-cd="data" value="${esc(D.data)}" style="max-width:200px"></label></div>
     <h3 class="grp">Destinatario</h3>
     <label class="f"><span>Cliente (per la cartella e il nome del file)</span>${selezione(`data-cd="cli" style="max-width:420px"`, [["", "Scegli dal foglio Clienti"], ...C.clienti.map(x => [x.id, `${x.nome} (${x.id})`])], D.cli)}
       <div class="cnt">${D.riconosciuto ? "Riconosciuto dalla partita IVA o dal codice fiscale nel foglio Clienti." : `Non riconosciuto${D.piva ? ` (P.IVA letta: ${esc(D.piva)})` : D.cf ? ` (C.F. letto: ${esc(D.cf)})` : ""}: sceglilo a mano.`}</div></label>
-    ${[0, 1, 2, 3].map(i => `<label class="f"><span>${["Nome", "Riga 1 (P.IVA o C.F.)", "Riga 2 (indirizzo)", "Riga 3 (facoltativa)"][i]}</span><input class="inp" data-cdest="${i}" value="${esc(D.dest[i])}" style="max-width:600px"></label>`).join("")}
+    ${[0, 1, 2, 3].map(i => `<label class="f"><span>${["Nome", "Indirizzo, come nel PDF", "P.IVA e C.F., come nel PDF", "Riga in più (facoltativa)"][i]}</span>${i === 1 || i === 2 ? `<textarea class="inp" data-cdest="${i}" rows="2" style="max-width:600px">${esc(D.dest[i])}</textarea>` : `<input class="inp" data-cdest="${i}" value="${esc(D.dest[i])}" style="max-width:600px">`}</label>`).join("")}
     <button class="btn small" data-action="cdc-destcli" ${D.cli ? "" : "disabled"}>Usa i dati del foglio Clienti</button>
     <h3 class="grp">Righe</h3>
     ${D.righe.map((r, i) => `<div class="cd-row"><input class="inp" data-cdr="${i}" data-k="desc" value="${esc(r.desc)}" aria-label="Descrizione riga ${i + 1}" placeholder="Descrizione"><input class="inp" inputmode="decimal" data-cdr="${i}" data-k="imp" value="${esc(r.imp)}" aria-label="Importo riga ${i + 1}" placeholder="0,00"><button class="btn small" data-action="cdc-rigadel" data-i="${i}">Togli</button></div>`).join("")}
     <button class="btn small" data-action="cdc-rigaadd" style="margin-top:4px">Aggiungi riga</button>
     <h3 class="grp">Totali</h3>
     <div class="row2">${campo("riv", esc(L4) + " (€)", `inputmode="decimal" style="max-width:140px"`)}${campo("bollo", "Bollo (€)", `inputmode="decimal" style="max-width:140px"`)}${campo("totale", "Totale fattura (€)", `inputmode="decimal" style="max-width:140px"`)}</div>
-    <div class="check" id="cdcCheck"></div>
-    <h3 class="grp">Pagamento</h3>
-    ${campo("intestatario", "Intestatario")}
-    ${campo("iban", "IBAN", `style="max-width:420px"`)}
-    <label class="f"><span>Scadenza (facoltativa)</span><input class="inp" type="date" data-cd="scadenza" value="${esc(D.scadenza)}" style="max-width:200px"></label>
+    <h3 class="grp">Modalità di pagamento</h3>
+    <label class="f"><span>Come nel PDF, una riga per riga (vuoto se nel PDF non c’è)</span><textarea class="inp" data-cd="pagamento">${esc(D.pagamento)}</textarea></label>
     <h3 class="grp">Note</h3>
-    <label class="f"><span>Note in fondo alla copia</span><textarea class="inp" data-cd="note">${esc(D.note)}</textarea></label>
+    <label class="f"><span>Come nel PDF, un paragrafo per riga (vuoto se nel PDF non ci sono)</span><textarea class="inp" data-cd="note">${esc(D.note)}</textarea></label>
     <div id="cdcOut">${uscitaHTML()}</div>
     <details style="margin-top:16px"><summary class="muted" style="cursor:pointer;font-size:13px">Testo letto dal PDF</summary><pre style="white-space:pre-wrap;font-size:12px;background:var(--surface);padding:10px;border-radius:6px;max-height:300px;overflow:auto">${esc(D.testo.join("\n"))}</pre></details>
     <div class="err" id="err" role="alert"></div>
@@ -230,36 +217,30 @@ function uscitaHTML(){
 export function aggiorna(){ dalVivo(); }
 
 function dalVivo(){
-  const k = verso(), el = $("#cdcCheck");
-  if (el){
-    el.className = "check " + (k.ok ? "ok" : "bad");
-    el.textContent = k.ok ? `Righe, rivalsa e bollo fanno ${eur(k.somma)}: i conti tornano.` : `Righe, rivalsa e bollo fanno ${eur(k.somma)}, il totale è ${eur(k.tot)}: controlla i valori letti.`;
-  }
   const o = $("#cdcOut"); if (o) o.innerHTML = uscitaHTML();
 }
 const ridisegna = () => { const y = window.scrollY; $("#view").innerHTML = vistaVerifica(); dalVivo(); window.scrollTo(0, y); };
 
+/* Nessun controllo sul contenuto: il PDF di Fiscozen è giusto per definizione. Servono solo il numero e il
+   cliente, perché danno il nome al file e la cartella in cui salvarlo. */
 function valida(){
-  if (!/^\d+\/\d{4}$/.test(codiceDi(D.num))) return "Il numero deve essere nella forma 38/2026.";
-  if (!D.data) return "Indica la data della fattura.";
+  if (!/^\d+\/\d{4}$/.test(codiceDi(D.num))) return "Manca il numero della fattura (es. 38/2026): serve per il nome del file.";
   if (!D.cli) return "Scegli il cliente: serve per la cartella e il nome del file.";
-  if (!D.dest[0].trim()) return "Scrivi il nome del destinatario.";
-  if (!D.righe.length || D.righe.some(r => !r.desc.trim() || !(centesimi(r.imp) > 0))) return "Ogni riga deve avere descrizione e importo.";
-  if (!verso().ok) return "La somma non torna con il totale: controlla i valori letti dal PDF.";
-  if (!D.intestatario.trim()) return "Indica l’intestatario del conto.";
-  if (!D.iban.trim()) return "Indica l’IBAN.";
   return "";
 }
 
 const dataFattura = iso => { const [a, m, g] = iso.split("-"); return `${g}/${m}/${a}`; };
 function datiTemplate(){
   const [n, a] = codiceDi(D.num).split("/");
-  return {NUMERO: `${n} / ${a}`, DATA: dataFattura(D.data), ETICHETTA_4: stato.impostazioni.etichetta4,
+  const imp = v => String(v ?? "").trim() === "" ? "" : eur(centesimi(v));
+  return {NUMERO: `${n} / ${a}`, DATA: D.data ? dataFattura(D.data) : "", ETICHETTA_4: stato.impostazioni.etichetta4,
     DEST_NOME: D.dest[0].trim(), DEST_RIGA1: D.dest[1].trim(), DEST_RIGA2: D.dest[2].trim(), DEST_RIGA3: D.dest[3].trim(),
-    RIGA: D.righe.map(r => ({DESCRIZIONE: r.desc.trim(), IMPORTO: eur(centesimi(r.imp))})),
-    RIVALSA: centesimi(D.riv) > 0 ? eur(centesimi(D.riv)) : "", BOLLO: centesimi(D.bollo) > 0 ? eur(centesimi(D.bollo)) : "",
-    TOTALE: eur(centesimi(D.totale)), INTESTATARIO: D.intestatario.trim(), IBAN: D.iban.trim(),
-    FRASE_SCADENZA: D.scadenza ? `Da saldare entro il ${dataFattura(D.scadenza)}` : "", NOTE: D.note.trim()};
+    RIGA: D.righe.filter(r => r.desc.trim() || String(r.imp).trim()).map(r => ({DESCRIZIONE: r.desc.trim(), IMPORTO: imp(r.imp)})),
+    RIVALSA: centesimi(D.riv) > 0 ? imp(D.riv) : "", BOLLO: centesimi(D.bollo) > 0 ? imp(D.bollo) : "", TOTALE: imp(D.totale),
+    // Righe e paragrafi come nel PDF: ogni a capo diventa un paragrafo del documento.
+    PAGAMENTO: D.pagamento.trim(), NOTE: D.note.trim(),
+    // Campi del vecchio template: vuoti, così non resta nessun segnaposto se il template non è ancora aggiornato.
+    INTESTATARIO: "", IBAN: "", FRASE_SCADENZA: ""};
 }
 
 async function genera(){
@@ -304,7 +285,7 @@ export function click(act, el){
     const c = C.clienti.find(x => x.id === D.cli); if (!c) return true;
     const unisci = (l, sep = " · ") => l.map(x => String(x ?? "").trim()).filter(Boolean).join(sep);
     const luogo = unisci([c.cap, c.comune], " ") + (c.provincia ? ` (${c.provincia})` : "");
-    D.dest = [c.nome, c.tipo === "Privato" ? unisci([c.cf && "C.F. " + c.cf]) : unisci([c.piva && "P.IVA " + c.piva, c.cf && c.cf !== c.piva && "C.F. " + c.cf]), unisci([c.indirizzo, luogo.trim()], ", "), ""];
+    D.dest = [c.nome, unisci([c.indirizzo, luogo.trim()], "\n"), c.tipo === "Privato" ? unisci([c.cf && "C.F.: " + c.cf]) : unisci([c.piva && "P.IVA: " + c.piva, c.cf && c.cf !== c.piva && "C.F.: " + c.cf], "\n"), ""];
     ridisegna();
   }
   else if (act === "cdc-genera") genera();

@@ -132,9 +132,9 @@ export const PROVE = [
     DEST_NOME: "Officine Dora sas", DEST_RIGA1: "P.IVA 09876543210", DEST_RIGA2: "Corso Regina 10, 10152 Torino (TO)", DEST_RIGA3: "",
     RIGA: [{DESCRIZIONE: "Riprese evento aziendale del 15 ottobre 2026", IMPORTO: "600,00 €"}, {DESCRIZIONE: "Montaggio video di sintesi", IMPORTO: "224,62 €"}],
     RIVALSA: "32,98 €", BOLLO: "2,00 €", TOTALE: "859,60 €",
-    INTESTATARIO: "Filippo Mauro", IBAN: "IT00 X000 0000 0000 0000 0000 000",
-    FRASE_SCADENZA: "Da saldare entro il 21/11/2026",
-    NOTE: "Operazione in franchigia da IVA ai sensi dell’art. 1, commi 54-89, L. 190/2014 (regime forfettario). Imposta di bollo assolta in modo virtuale."}},
+    PAGAMENTO: "Bonifico\nIntestato a: Filippo Mauro\nIBAN: IT00 X000 0000 0000 0000 0000 000\nDa saldare entro il 21/11/2026",
+    INTESTATARIO: "", IBAN: "", FRASE_SCADENZA: "",
+    NOTE: "Regime forfettario: operazione in franchigia IVA e senza ritenuta d'acconto Art.1 c.54-89 L.190/2014\nImposta di bollo assolta in modo virtuale"}},
   {k: "tplLis", nome: "Listino completo", dati: LISTINO},
   {k: "tplLis", nome: "Listino solo noleggio", dati: {...LISTINO, SERVIZI: false}},
   {k: "tplInv", nome: "Lista attrezzatura completa", dati: {DATA: "25 ottobre 2026", CAT: ARTICOLI, N_ARTICOLI: "8"}}

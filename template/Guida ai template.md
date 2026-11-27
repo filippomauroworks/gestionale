@@ -151,9 +151,9 @@ L'app elenca solo i punti presenti nel contratto:
 | `{{DEST_NOME}}`, `{{DEST_RIGA1}}`, `{{DEST_RIGA2}}`, `{{DEST_RIGA3?}}` | Destinatario come nel PDF di Fiscozen |
 | `{{RIGA.DESCRIZIONE}}`, `{{RIGA.IMPORTO}}` | Righe della fattura |
 | `{{RIVALSA?}}`, `{{BOLLO?}}`, `{{TOTALE}}` | Come in fattura |
-| `{{INTESTATARIO}}`, `{{IBAN}}` | Dati di pagamento |
-| `{{FRASE_SCADENZA?}}` | `Da saldare entro il 28/08/2026` |
-| `{{NOTE}}` | Note della fattura |
+| `{{PAGAMENTO}}` | Le righe della "Modalità di pagamento" del PDF, una per paragrafo, così come sono (es. `Bonifico`, `Intestato a: Filippo Mauro`, `IBAN: …`, `Da saldare entro il 20/11/2026`; per i contanti solo quello che c'è) |
+| `{{NOTE}}` | Le note del PDF, così come sono: un paragrafo per ogni paragrafo del PDF |
+| `{{INTESTATARIO}}`, `{{IBAN}}`, `{{FRASE_SCADENZA?}}` | Vecchi segnaposto, tolti dal template il 27 novembre 2026: l'app li manda vuoti |
 
 Modalità di pagamento e note stanno nel **piè di pagina** (tabella a tre colonne sopra il numero di pagina), così finiscono sempre in fondo alla pagina; nel piè di pagina non c'è più la dicitura "Copia di cortesia · nessuna valenza fiscale", che è già in alto. Se la copia occupa due pagine, il blocco si ripete su entrambe. Il motore sostituisce i segnaposto semplici anche nei piè di pagina; `{{FRASE_SCADENZA?}}` vuoto lascia una riga vuota.
 
