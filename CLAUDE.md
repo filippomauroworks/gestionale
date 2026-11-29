@@ -67,7 +67,7 @@ Tutti i prezzi nei fogli sono al netto della rivalsa del 4% e del bollo.
 - **Scheda Lavori**, con due tabelle affiancate nella stessa riga d'intestazione:
   - lavori: Nome progetto, Anno (testo libero: `2024`, `2024-2026`, `2015-`), Spazio occupato (GB), Hard disk, Aperto (Sì, No, Gestione), Cliente (menu dalla scheda "Lista clienti" dello stesso file, i nomi della colonna C);
   - hard disk: Hard disk (seconda colonna con quel nome: nello schema `Hard disk #2`), Capienza (GB). Le colonne SPAZIO OCCUPATO e SPAZIO LIBERO del foglio (formule `SUMIF`) l'app non le legge: somma da sé.
-- Un lavoro su più dischi si scrive `FMF_2 | FMF_5`: compare sotto ogni disco ma non entra nelle somme (non si sa come sono divisi i GB) e l'app lo segnala. Meglio una riga per disco.
+- Un lavoro su più dischi si scrive `FMF_2 | FMF_5`: è una copia di sicurezza, quindi occupa tutti i suoi GB su ognuno dei dischi (deciso il 29 novembre 2026). La `SUMIF` del foglio invece non lo conta su nessuno: per quei dischi l'occupato dell'app è più alto di quello del foglio.
 
 ---
 

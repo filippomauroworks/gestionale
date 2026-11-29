@@ -21,8 +21,8 @@ const gbSegno = n => (n > 0 ? "+" : n < 0 ? "−" : "") + gb(Math.abs(n));
 const SOGLIA = 0.02;
 
 /* Dalle righe del foglio ai lavori (in ordine alfabetico) e ai dischi (nell'ordine del foglio).
-   Un lavoro su più dischi ("FMF_2 | FMF_5") compare sotto ognuno ma non entra nelle somme:
-   non si sa quanti GB stanno su ciascun disco. */
+   Un lavoro su più dischi ("FMF_2 | FMF_5") è una copia di sicurezza: occupa tutti i suoi GB
+   su ognuno dei dischi. */
 export function leggiArchivio(righe){
   const lavori = [], dischi = [];
   for (const r of righe){
@@ -40,10 +40,9 @@ export function leggiArchivio(righe){
   for (const l of lavori) for (const d of l.dischi)
     if (!dischi.some(x => x.nome === d)) dischi.push({nome: d, capienza: NaN, nelFoglio: false});
   for (const d of dischi){
-    const suoi = lavori.filter(l => l.dischi.length === 1 && l.dischi[0] === d.nome);
+    const suoi = lavori.filter(l => l.dischi.includes(d.nome));
     d.occupato = suoi.reduce((s, l) => s + (Number.isFinite(l.gb) ? l.gb : 0), 0);
     d.lavori = suoi.length;
-    d.condivisi = lavori.filter(l => l.dischi.length > 1 && l.dischi.includes(d.nome));
     d.libero = d.capienza - d.occupato;
   }
   return {lavori, dischi};
@@ -88,7 +87,7 @@ export function disegna(view, r){
 function rigaDisco(d){
   const re = reale(d.nome), diff = re ? re.libero - d.libero : NaN;
   return `<div class="disco${A.filtri.disco === d.nome ? " sel" : ""}" data-disco-riga="${esc(d.nome)}">
-    <button class="disco-nome" data-action="arch-disco" data-disco="${esc(d.nome)}" title="Mostra i lavori di ${esc(d.nome)}">${esc(d.nome)}<small>${d.lavori} ${d.lavori === 1 ? "lavoro" : "lavori"}${d.condivisi.length ? ` + ${d.condivisi.length} su più dischi` : ""}</small></button>
+    <button class="disco-nome" data-action="arch-disco" data-disco="${esc(d.nome)}" title="Mostra i lavori di ${esc(d.nome)}">${esc(d.nome)}<small>${d.lavori} ${d.lavori === 1 ? "lavoro" : "lavori"}</small></button>
     <span data-l="Capienza">${gb(d.capienza)}</span>
     <span data-l="Occupato">${gb(d.occupato)}</span>
     <span data-l="Libero calcolato" class="${d.libero < 0 ? "neg" : ""}">${Number.isFinite(d.libero) ? gbSegno(d.libero).replace(/^\+/, "") : "—"}</span>
@@ -104,8 +103,6 @@ function diffHTML(d, diff){
 
 function avvisi(){
   const l = [];
-  const condivisi = A.lavori.filter(x => x.dischi.length > 1);
-  for (const x of condivisi) l.push(`“${x.nome}” è su ${x.dischi.join(" e ")}: non è contato nello spazio occupato. Nel foglio dividilo in una riga per disco, ognuna con i suoi GB.`);
   for (const x of A.lavori.filter(x => !Number.isFinite(x.gb))) l.push(`“${x.nome}”: lo spazio occupato non è un numero, non è contato.`);
   for (const x of A.lavori.filter(x => !x.dischi.length)) l.push(`“${x.nome}”: manca l’hard disk.`);
   for (const d of A.dischi.filter(d => !d.nelFoglio)) l.push(`${d.nome} è nei lavori ma non nella tabella degli hard disk: manca la capienza.`);
@@ -160,7 +157,7 @@ function aggiornaLista(){
   const el = document.getElementById("archLista");
   if (!el) return;
   const l = filtrati(), F = A.filtri;
-  const tot = l.reduce((s, x) => s + (x.dischi.length === 1 && Number.isFinite(x.gb) ? x.gb : 0), 0);
+  const tot = l.reduce((s, x) => s + (Number.isFinite(x.gb) ? x.gb : 0), 0);
   el.innerHTML = l.length ? l.map(x => `<div class="lavoro">
       <div class="lavoro-nome"><strong>${esc(x.nome)}</strong><span>${esc(x.cliente || "Senza cliente")}</span></div>
       <span class="lavoro-anno" data-l="Anno">${esc(x.anno) || "—"}</span>
