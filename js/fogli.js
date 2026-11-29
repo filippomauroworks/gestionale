@@ -20,6 +20,11 @@ export const SCHEMI = {
     "Kit": ["Livello", "Nome", "Descrizione per il cliente", "Soglia giornata", "Prezzo giornata", "Soglia mezza giornata", "Prezzo mezza giornata", "Attivo", "Note interne"],
     "Attrezzatura Officina 38": ["Categoria", "Prodotto", "Quantità"],
     "I miei link": ["Servizio", "Link"]
+  },
+  // Una sola scheda con due tabelle affiancate: i lavori (A–F) e gli hard disk (I–J).
+  // "Hard disk" compare due volte nella prima riga: "#2" indica la seconda colonna con quel nome.
+  sheetArchivio: {
+    "Lavori": ["Nome progetto", "Anno", "Spazio occupato (GB)", "Hard disk", "Aperto", "Cliente", "Hard disk #2", "Capienza (GB)"]
   }
 };
 
@@ -57,8 +62,9 @@ export async function leggiFoglio(id, chiave){
     const intest = (righe[0] || []).map(norm);
     const pos = {}, mancanti = [];
     for (const col of schema[nome]){
-      const j = intest.indexOf(norm(col));
-      if (j < 0) mancanti.push(col); else pos[col] = j;
+      const [, base, n] = col.match(/^(.*?)(?: #(\d))?$/);
+      const j = intest.reduce((l, x, i) => x === norm(base) ? [...l, i] : l, [])[(n || 1) - 1];
+      if (j === undefined) mancanti.push(n ? `${base} (la ${n}ª colonna con questo nome)` : base); else pos[col] = j;
     }
     if (mancanti.length){
       problemi.push(`Nella scheda “${nome}” ${mancanti.length === 1 ? "manca la colonna" : "mancano le colonne"} ${mancanti.map(c => `“${c}”`).join(", ")}.`);

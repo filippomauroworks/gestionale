@@ -11,7 +11,8 @@ export const NOME_CARTELLA = "Gestionale FM — dati";
 export const COLLEGAMENTI = [
   {gruppo: "Fogli Google", voci: [
     {k: "sheetClienti", tipo: "foglio", nome: "Sheet Clienti", det: "Schede Clienti e Conti"},
-    {k: "sheetAttrezzatura", tipo: "foglio", nome: "Sheet Attrezzatura", det: "Attrezzatura, categorie, servizi, kit e attrezzatura di Officina 38"}
+    {k: "sheetAttrezzatura", tipo: "foglio", nome: "Sheet Attrezzatura", det: "Attrezzatura, categorie, servizi, kit e attrezzatura di Officina 38"},
+    {k: "sheetArchivio", tipo: "foglio", nome: "Sheet Archivio", det: "Scheda Lavori: lavori archiviati e hard disk"}
   ]},
   {gruppo: "Cartelle archivio", voci: [
     {k: "archivioPreventivi", tipo: "cartella", nome: "Archivio preventivi"},
@@ -37,7 +38,8 @@ const IMPOSTAZIONI_BASE = () => ({
   etichetta4: "Rivalsa INPS 4%",
   maggiorazione: 26,
   listinoDal: "",
-  tema: "auto"
+  tema: "auto",
+  dischi: {}                       // Archivio: spazio libero reale scritto a mano, nome disco → {libero (GB), data}
 });
 const REGISTRO_BASE = () => ({versione: 1, documenti: []});
 

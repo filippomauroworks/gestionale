@@ -25,7 +25,7 @@ Questo file è la fonte di verità del progetto. Claude Code lo legge a ogni ses
 - **Font**: EB Garamond (titoli e cifre) e DM Sans (testo) da Google Fonts.
 - **Repository**: `github.com/filippomauroworks/gestionale`, pubblicato con GitHub Pages da `main`, cartella radice. I `.docx` dei template restano fuori (`.gitignore`): contengono P.IVA, C.F. e indirizzo, e vivono su Drive. Pagina della privacy: `privacy.html`.
 - **File**: `index.html`, `css/app.css`, `config.js`; in `js/`: `app.js` (guscio, viste, Impostazioni), `google.js` (accesso, Picker, `api()`), `drive.js` (Drive v3 di base), `dati.js` (cartella dati, impostazioni, registro), `fogli.js` (schemi e lettura dei fogli), `util.js`.
-- **Moduli per le sezioni**: `calcoli.js` (centesimi, formati, Fiscozen, sconto noleggio, date), `anagrafiche.js` (clienti, conti, attrezzatura, servizi e kit già normalizzati; un "-" da solo in una cella vale vuoto), `registro.js` (codici, versioni, JSON dei dati), `elenco.js` (righe dell'elenco, scarica PDF), `procedura.js` (pezzi comuni delle procedure guidate), `errori.js`, `liste.js` (sezione Attrezzatura).
+- **Moduli per le sezioni**: `calcoli.js` (centesimi, formati, Fiscozen, sconto noleggio, date), `anagrafiche.js` (clienti, conti, attrezzatura, servizi e kit già normalizzati; un "-" da solo in una cella vale vuoto), `registro.js` (codici, versioni, JSON dei dati), `elenco.js` (righe dell'elenco, scarica PDF), `procedura.js` (pezzi comuni delle procedure guidate), `errori.js`, `liste.js` (sezione Attrezzatura), `archivio.js` (sezione Archivio).
 - **Prova in locale**: `python3 -m http.server 8000` dalla cartella del progetto. `http://localhost:8000` deve essere tra le origini JavaScript autorizzate del client OAuth e tra i referrer della chiave API.
 
 ### Dove stanno i dati dell'app
@@ -61,6 +61,13 @@ L'app legge le colonne **per nome di intestazione**, mai per posizione. Salta le
 - **I miei link** (scheda facoltativa, 18 novembre 2026): Servizio, Link. Alimenta la sezione "I miei link" dell'app; una riga senza link compare spenta ("Link da aggiungere nel foglio").
 
 Tutti i prezzi nei fogli sono al netto della rivalsa del 4% e del bollo.
+
+### Sheet Archivio ("Archiviazione lavori", 29 novembre 2026)
+
+- **Scheda Lavori**, con due tabelle affiancate nella stessa riga d'intestazione:
+  - lavori: Nome progetto, Anno (testo libero: `2024`, `2024-2026`, `2015-`), Spazio occupato (GB), Hard disk, Aperto (Sì, No, Gestione), Cliente (menu dalla scheda "Lista clienti" dello stesso file, i nomi della colonna C);
+  - hard disk: Hard disk (seconda colonna con quel nome: nello schema `Hard disk #2`), Capienza (GB). Le colonne SPAZIO OCCUPATO e SPAZIO LIBERO del foglio (formule `SUMIF`) l'app non le legge: somma da sé.
+- Un lavoro su più dischi si scrive `FMF_2 | FMF_5`: compare sotto ogni disco ma non entra nelle somme (non si sa come sono divisi i GB) e l'app lo segnala. Meglio una riga per disco.
 
 ---
 
@@ -114,6 +121,7 @@ L'app copia il template nella cartella del cliente, sostituisce i segnaposto (mo
 Come nel prototipo.
 
 - **Navigazione**: barra laterale su desktop, barra in basso su mobile. Voci: Home, Attrezzatura, Preventivi, Contratti, Copie di cortesia; I miei link e Impostazioni a parte (sul telefono sono le due icone in alto a destra).
+- **Archivio** (`js/archivio.js`): rilegge lo Sheet Archivio a ogni apertura (tasto "Aggiorna"). In cima la tabella degli hard disk: capienza, occupato (somma dei lavori), libero calcolato, libero reale scritto a mano (in `impostazioni.json`, `dischi: {FMF_1: {libero, data}}`, mai nel foglio) e differenza, in rosso dal 2% della capienza. Sotto i lavori in ordine alfabetico, con ricerca e filtri per hard disk, cliente e Aperto; toccando un disco si filtra. Su desktop è nella barra laterale, sul telefono è un'icona in alto accanto a I miei link e Impostazioni.
 - **I miei link** (`js/link.js`): un tasto per profilo, dalla scheda "I miei link" del listino; il tasto copia il link negli appunti, come "Copia per Trello".
 - **Telefoni** (sotto i 760 px): il testo delle schermate non si seleziona (`user-select: none`), perché lo scorrimento con un dito lo selezionava; campi, menu e copia per Trello restano selezionabili.
 - **Stile**: EB Garamond per titoli e cifre, DM Sans per il testo, ambra `#854F0B`, filetti sabbia, modalità chiara e scura. Logo: versione scura in modalità chiara, chiara in modalità scura.
@@ -131,7 +139,7 @@ Come nel prototipo.
   - listino noleggio;
   - lista attrezzatura completa senza prezzi.
 - **Impostazioni**:
-  - Picker per Sheet Clienti, Sheet Attrezzatura, le 4 cartelle archivio e gli 8 template;
+  - Picker per Sheet Clienti, Sheet Attrezzatura, Sheet Archivio, le 4 cartelle archivio e gli 8 template;
   - etichetta del 4% ("Rivalsa INPS 4%");
   - maggiorazione sulle spese (26%);
   - data "Listino valido dal";
