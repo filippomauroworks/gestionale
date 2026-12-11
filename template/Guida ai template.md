@@ -167,7 +167,8 @@ Modalità di pagamento e note stanno nel **piè di pagina** (tabella a tre colon
 | `{{SERV.FASCE}}` | Le fasce di prezzo del servizio in una riga (`Fino a 100 foto 100,00 € · 101–200 foto 180,00 € · …`); vuoto per gli altri servizi, e il paragrafo non si scrive |
 | `{{SERV.GIORNATA}}`, `{{SERV.MEZZA}}` | `300,00 €` oppure `—`. Se mancano tutti e due: `a fasce` per i servizi con le fasce, altrimenti `su preventivo`, nella prima colonna |
 | `{{SERV.ORA}}` | Tolto l'11 dicembre 2026 (niente prezzi orari nel listino): l'app lo manda vuoto, la colonna ORA va tolta dal template |
-| `{{KIT.NOME}}`, `{{KIT.DESCRIZIONE}}`, `{{KIT.GIORNATA}}`, `{{KIT.MEZZA}}` | Dal foglio Kit |
+| `{{#KITS}}` | Parte dei kit attrezzatura (titolo, testo che la descrive e tabella), dentro `{{#SERVIZI}}`: sparisce tutta se nessun kit è spuntato (12 dicembre 2026) |
+| `{{KIT.NOME}}`, `{{KIT.DESCRIZIONE}}`, `{{KIT.GIORNATA}}`, `{{KIT.MEZZA}}` | Kit spuntati, dal foglio Kit |
 | `{{#NOLEGGIO}}` | Pagina noleggio: nel listino completo e in quello del noleggio |
 | `{{CAT.NOME}}`, `{{ART.NOME}}`, `{{ART.PREZZO}}` | Articoli scelti tra quelli con Noleggiabile = Sì e Attivo = Sì. Con prezzo di noleggio 0 il prezzo è `incluso` |
 | `{{#UTILIZZO}}` | Pagina dell'attrezzatura con i prezzi di utilizzo (11 dicembre 2026), dopo `{{/NOLEGGIO}}`, con l'interruzione di pagina sul marcatore come `{{#NOLEGGIO}}`. Solo nel listino attrezzatura |

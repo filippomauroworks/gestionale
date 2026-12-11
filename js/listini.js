@@ -235,7 +235,7 @@ function datiListino(tipo, l, dal){
   const cat = listaManuali(tipo) === "noleggio" ? att.map(g => ({NOME: g.NOME, ART: g.voci.map(v => v.art)})) : [];
   const ucat = tipo === "utilizzo" ? att.map(g => ({NOME: g.NOME, UART: g.voci.map(v => v.uart)})) : [];
   return {DATA_LISTINO: dataLunga(dal), SERVIZI: (tipo === "completo" || tipo === "servizi") && (fasi.length || kit.length) ? true : "",
-    NOLEGGIO: cat.length ? true : "", UTILIZZO: ucat.length ? true : "", FASE: fasi, KIT: kit, CAT: cat, UCAT: ucat};
+    KITS: kit.length ? true : "", NOLEGGIO: cat.length ? true : "", UTILIZZO: ucat.length ? true : "", FASE: fasi, KIT: kit, CAT: cat, UCAT: ucat};
 }
 
 function datiInventario(l){
