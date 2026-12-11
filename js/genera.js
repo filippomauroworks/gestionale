@@ -22,10 +22,11 @@ export async function cartellaCliente(archivioId, cliente){
    ritocco(idDoc), facoltativo, sistema l'impaginazione dopo la compilazione e può
    restituire il PDF già esportato (vedi impagina.js).
    Restituisce {doc, pdf, rimasti, link}: rimasti sono i segnaposto non sostituiti. */
-export async function generaDocumento({template, cartella, nome, dati, ritocco}, avanzamento = () => {}){
+export async function generaDocumento({template, cartella, nome, dati, prima, ritocco}, avanzamento = () => {}){
   avanzamento("Copio il template");
   const doc = await copia(template, nome, cartella);
   try {
+    if (prima) await prima(doc.id);   // ritocchi al template copiato, prima di compilarlo
     avanzamento("Compilo il documento");
     const {rimasti, link} = await applica(doc.id, dati);
     if (ritocco) avanzamento("Sistemo l’impaginazione");

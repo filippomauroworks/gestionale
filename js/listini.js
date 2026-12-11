@@ -14,6 +14,7 @@ import { cercaPerNome, creaCartella, archivia, MIME_CARTELLA } from "./drive.js"
 import { scaricaPdf } from "./elenco.js";
 import { gestisciErrore, CollegamentoMancante } from "./errori.js";
 import { opzione, avanzamento } from "./procedura.js";
+import { togliKit } from "./impagina.js";
 import { eur, qta, oggi, dataLunga, testoFasce, centesimi } from "./calcoli.js";
 
 const TIPI = [
@@ -274,7 +275,7 @@ async function scarica(){
       const quando = new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "_").replace(":", "-");
       for (const v of vecchi) await archivia(v.id, cart.id, arch.id, v.name.replace(/(\.pdf)?$/, `_archiviato_${quando}$1`));
     }
-    const r = await generaDocumento({template: tpl.id, cartella: cart.id, nome, dati}, passo);
+    const r = await generaDocumento({template: tpl.id, cartella: cart.id, nome, dati, prima: dati.SERVIZI && !dati.KIT.length ? togliKit : null}, passo);
     passo("Scarico il PDF");
     await scaricaPdf(r.pdf.id, nome);
     closeModal();

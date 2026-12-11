@@ -144,3 +144,21 @@ export async function barraTesto(id){
   await modifica(id, req);
   return null;
 }
+
+/* Listino senza kit: se nessun kit è spuntato, prima della compilazione si toglie tutta la parte dei kit,
+   cioè la tabella con {{KIT.…}} e, sopra, il titolo e il testo che la descrive (i paragrafi dopo la tabella
+   precedente, saltando la riga vuota che la segue), più la riga vuota sotto la tabella. Così non serve un
+   blocco nel template; se il template ha già {{#KITS}}, ci pensa il motore. */
+export async function togliKit(id){
+  const corpo = (await leggi(id)).body.content;
+  const tutto = el => el.paragraph ? testo(el) : el.table ? el.table.tableRows.flatMap(r => r.tableCells.flatMap(c => c.content.map(tutto))).join(" ") : "";
+  if (corpo.some(el => tutto(el).includes("{{#KITS}}"))) return;
+  const t = corpo.findIndex(el => el.table && tutto(el).includes("{{KIT."));
+  if (t < 0) return;
+  let a = t;
+  while (a > 0 && corpo[a - 1].paragraph && !/\{\{/.test(testo(corpo[a - 1]))) a--;
+  while (a < t && !testo(corpo[a]).trim()) a++;   // la riga vuota dopo la tabella dei servizi resta
+  let b = t;
+  if (corpo[t + 1]?.paragraph && !testo(corpo[t + 1]).trim() && corpo[t + 2]) b = t + 1;
+  await modifica(id, [{deleteContentRange: {range: {startIndex: corpo[a].startIndex, endIndex: corpo[b].endIndex}}}]);
+}
