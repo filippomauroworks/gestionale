@@ -165,7 +165,8 @@ Modalità di pagamento e note stanno nel **piè di pagina** (tabella a tre colon
 | `{{#SERVIZI}}` | Pagina servizi e kit: nel listino completo e in quello dei servizi |
 | `{{FASE.NOME}}`, `{{SERV.NOME}}`, `{{SERV.DESCRIZIONE}}` | Servizi scelti (si parte da Nel listino = Sì) |
 | `{{SERV.FASCE}}` | Le fasce di prezzo del servizio in una riga (`Fino a 100 foto 100,00 € · 101–200 foto 180,00 € · …`); vuoto per gli altri servizi, e il paragrafo non si scrive |
-| `{{SERV.GIORNATA}}`, `{{SERV.MEZZA}}`, `{{SERV.ORA}}` | `300,00 €` oppure `—`. Se manca ogni prezzo: `a fasce` per i servizi con le fasce, altrimenti `su preventivo`, nella prima colonna |
+| `{{SERV.GIORNATA}}`, `{{SERV.MEZZA}}` | `300,00 €` oppure `—`. Se mancano tutti e due: `a fasce` per i servizi con le fasce, altrimenti `su preventivo`, nella prima colonna |
+| `{{SERV.ORA}}` | Tolto l'11 dicembre 2026 (niente prezzi orari nel listino): l'app lo manda vuoto, la colonna ORA va tolta dal template |
 | `{{KIT.NOME}}`, `{{KIT.DESCRIZIONE}}`, `{{KIT.GIORNATA}}`, `{{KIT.MEZZA}}` | Dal foglio Kit |
 | `{{#NOLEGGIO}}` | Pagina noleggio: nel listino completo e in quello del noleggio |
 | `{{CAT.NOME}}`, `{{ART.NOME}}`, `{{ART.PREZZO}}` | Articoli scelti tra quelli con Noleggiabile = Sì e Attivo = Sì. Con prezzo di noleggio 0 il prezzo è `incluso` |

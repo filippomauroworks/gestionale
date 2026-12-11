@@ -136,6 +136,7 @@ Come nel prototipo.
   - riepilogo finale con cartella e nomi dei file;
   - pannello laterale live (a destra su desktop, a scomparsa dal basso su mobile).
 - **Attrezzatura**, "Scarica un listino" (`js/listini.js`, pagina `#listino`, 11 dicembre 2026): si sceglie il tipo e, voce per voce o per gruppo, cosa includere.
+  - Nella pagina dei servizi solo giornata e mezza giornata: il prezzo orario non va nel listino (11 dicembre 2026; resta nel preventivo). Un servizio senza giornata né mezza è "su preventivo".
   - Tipi: listino completo (servizi e kit, poi noleggio), listino servizi (servizi e kit), listino noleggio, listino attrezzatura (prezzi di utilizzo: Prezzo lavoro giornata e mezza giornata; mezza mancante = trattino, 0 = "incluso"), lista attrezzatura senza prezzi.
   - Le spunte partono dal foglio: servizi con Nel listino = Sì, kit attivi, articoli Noleggiabile = Sì (noleggio), articoli con un prezzo di lavoro (utilizzo), tutti (inventario). Le scelte diverse dal foglio stanno in `impostazioni.json` (`listini: {tipo: {"S:PRO-001": false, "A:CAM-002": true, "K:Base": false}}`); "Torna al foglio" le cancella.
   - Nomi: `Listino_`, `ListinoServizi_`, `ListinoNoleggio_`, `ListinoAttrezzatura_` + `FilippoMauro_<data listino>`, `Inventario_FilippoMauro_<oggi>`.

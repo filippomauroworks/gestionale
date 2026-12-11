@@ -170,9 +170,10 @@ function conta(){
 function datiListino(tipo, l, dal){
   const G = gruppi(tipo, l), si = k => G.some(g => g.voci.some(v => v.k === k && incluso(tipo, v)));
   const fasi = l.categorieServizi.map(cat => ({NOME: cat, SERV: serviziDi(l, cat).filter(s => si("S:" + s.id)).map(s => {
-    const nessuno = s.giornata === null && s.mezza === null && s.ora === null;
+    // Il prezzo orario nel listino non va (11 dicembre 2026): ORA resta vuoto per i template vecchi.
+    const nessuno = s.giornata === null && s.mezza === null;
     return {NOME: s.nome, DESCRIZIONE: s.descrizione || "", FASCE: s.fasce ? testoFasce(s.fasce).join(" · ") : "",
-      GIORNATA: nessuno ? (s.fasce ? "a fasce" : "su preventivo") : prezzoO(s.giornata), MEZZA: prezzoO(s.mezza), ORA: prezzoO(s.ora)};
+      GIORNATA: nessuno ? (s.fasce ? "a fasce" : "su preventivo") : prezzoO(s.giornata), MEZZA: prezzoO(s.mezza), ORA: ""};
   })})).filter(f => f.SERV.length);
   const kit = l.kit.filter(k => k.attivo && si("K:" + k.nome)).map(k => ({NOME: k.nome, DESCRIZIONE: k.descrizione || "", GIORNATA: prezzoO(k.prezzo), MEZZA: prezzoO(k.prezzoMezza)}));
   const att = G.filter(g => g.sezione !== "Servizi").map(g => ({NOME: g.titolo, voci: g.voci.filter(v => incluso(tipo, v))})).filter(g => g.voci.length);
