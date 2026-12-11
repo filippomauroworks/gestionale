@@ -40,11 +40,11 @@ function gruppi(tipo, l){
   const out = [];
   if (tipo === "completo" || tipo === "servizi"){
     for (const cat of l.categorieServizi){
-      const voci = serviziDi(l, cat).map(s => ({k: "S:" + s.id, nome: s.nome, det: prezziServizio(s), def: s.nelListino}));
+      const voci = serviziDi(l, cat).map(s => ({k: "S:" + s.id, s, nome: s.nome, det: prezziServizio(s), def: s.nelListino}));
       if (voci.length) out.push({sezione: "Servizi", titolo: cat, voci});
     }
-    const kit = l.kit.filter(k => k.attivo).map(k => ({k: "K:" + k.nome, nome: "Kit " + k.nome, det: [k.prezzo !== null && `${eur(k.prezzo)}/giorno`, k.prezzoMezza !== null && `${eur(k.prezzoMezza)}/mezza`].filter(Boolean).join(" · "), def: true}));
-    if (kit.length) out.push({sezione: "Servizi", titolo: "Kit attrezzatura con operatore", voci: kit});
+    const kit = l.kit.filter(k => k.attivo).map(k => ({k: "K:" + k.nome, kit: k, nome: "Kit " + k.nome, det: [k.prezzo !== null && `${eur(k.prezzo)}/giorno`, k.prezzoMezza !== null && `${eur(k.prezzoMezza)}/mezza`].filter(Boolean).join(" · "), def: true}));
+    if (kit.length) out.push({sezione: "Servizi", titolo: "Kit attrezzatura con operatore", voci: kit, kit: true});
   }
   // Attrezzatura: gli articoli del foglio e, sotto ogni categoria, quelli scritti a mano (voci di chi
   // non è sua, per esempio). art e uart sono le righe per il template.
@@ -65,10 +65,60 @@ function gruppi(tipo, l){
   }
   if (tipo === "inventario")
     for (const cat of l.categorie){
-      const voci = articoliDi(l, cat, () => true).map(a => ({k: "A:" + a.id, nome: a.nome, det: "× " + a.q, def: true}));
+      const voci = articoliDi(l, cat, () => true).map(a => ({k: "A:" + a.id, a, nome: a.nome, det: "× " + a.q, def: true}));
       if (voci.length) out.push({sezione: "Attrezzatura", titolo: cat, voci});
     }
+  for (const g of out){ g.fam = famiglia(tipo, g); g.voci = ordina(g.fam, g.titolo, g.voci); }
   return out;
+}
+
+/* ---------- Ordine delle voci ----------
+   Dentro ogni categoria le voci si riordinano trascinandole (per esempio una voce scritta a mano accanto
+   a una simile del foglio). L'ordine resta in impostazioni.json, listiniOrdine: {famiglia: {categoria: [chiavi]}};
+   la famiglia è "servizi" per servizi e kit, altrimenti quella delle voci a mano (noleggio, utilizzo) o il tipo
+   (inventario): il completo e il listino noleggio condividono l'ordine. Le voci che nell'ordine salvato non
+   ci sono (nuove nel foglio) vanno in fondo alla categoria, nell'ordine del foglio. */
+const famiglia = (tipo, g) => g.sezione === "Servizi" ? "servizi" : listaManuali(tipo) || tipo;
+function ordina(fam, titolo, voci){
+  const o = stato.impostazioni.listiniOrdine?.[fam]?.[titolo];
+  if (!o?.length) return voci;
+  const pos = new Map(o.map((k, i) => [k, i]));
+  return voci.map((v, i) => [v, pos.has(v.k) ? pos.get(v.k) : o.length + i]).sort((x, y) => x[1] - y[1]).map(x => x[0]);
+}
+
+// Trascinamento con la maniglia ⠿, con il mouse e con il dito (pointer events: il drag and drop di HTML
+// sul telefono non funziona). La riga si sposta tra le altre della stessa categoria; al rilascio si salva.
+function trascina(e){
+  const h = e.target.closest?.("[data-lsposta]"); if (!h || e.button > 0) return;
+  e.preventDefault();
+  const riga = h.closest(".lst-riga"), gruppo = riga.parentElement;
+  riga.classList.add("trascino");
+  h.setPointerCapture?.(e.pointerId);
+  let scorri = 0, ultimaY = e.clientY;
+  const sposta = y => {
+    const altre = [...gruppo.querySelectorAll(":scope > .lst-riga")].filter(r => r !== riga);
+    const dopo = altre.find(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
+    if (dopo){ if (riga.nextElementSibling !== dopo) gruppo.insertBefore(riga, dopo); }
+    else if (altre.length && altre.at(-1).nextElementSibling !== riga) altre.at(-1).after(riga);
+  };
+  // Vicino ai bordi dello schermo la pagina scorre da sola, per portare una voce lontano.
+  const giro = () => {
+    const v = ultimaY < 80 ? -12 : ultimaY > innerHeight - 150 ? 12 : 0;
+    if (v){ scrollBy(0, v); sposta(ultimaY); }
+    scorri = requestAnimationFrame(giro);
+  };
+  scorri = requestAnimationFrame(giro);
+  const muovi = ev => { ultimaY = ev.clientY; sposta(ev.clientY); };
+  const fine = () => {
+    cancelAnimationFrame(scorri);
+    h.removeEventListener("pointermove", muovi); h.removeEventListener("pointerup", fine); h.removeEventListener("pointercancel", fine);
+    riga.classList.remove("trascino");
+    const chiavi = [...gruppo.querySelectorAll(":scope > .lst-riga")].map(r => r.dataset.lk);
+    ((stato.impostazioni.listiniOrdine ??= {})[gruppo.dataset.lfam] ??= {})[gruppo.dataset.ltit] = chiavi;
+    salvaImpostazioniDopo(err => gestisciErrore(err));
+    disegna();
+  };
+  h.addEventListener("pointermove", muovi); h.addEventListener("pointerup", fine); h.addEventListener("pointercancel", fine);
 }
 
 /* ---------- Voci scritte a mano ----------
@@ -135,9 +185,10 @@ function disegna(view = $("#view")){
     const n = g.voci.filter(v => incluso(P.tipo, v)).length;
     const testa = g.sezione !== sezione && P.tipo === "completo" ? `<h2 class="section-gap">${esc(g.sezione)}</h2>` : "";
     sezione = g.sezione;
-    return `${testa}<div class="lst-gruppo">
+    const riga = (v, html) => `<div class="lst-riga" data-lk="${esc(v.k)}"><span class="lst-h" data-lsposta title="Trascina per spostare" aria-hidden="true">⠿</span>${html}</div>`;
+    return `${testa}<div class="lst-gruppo" data-lfam="${esc(g.fam)}" data-ltit="${esc(g.titolo)}">
       <label class="lst-testa"><input type="checkbox" data-lgruppo="${gi}" ${n === g.voci.length ? "checked" : ""} ${n && n < g.voci.length ? "data-mezzo" : ""}><strong>${esc(g.titolo)}</strong><span class="muted" data-lconta="${gi}">${n} di ${g.voci.length}</span></label>
-      ${g.voci.map((v, vi) => v.man ? rigaManuale(g, gi, v, vi) : `<label class="lst-voce"><input type="checkbox" data-lvoce="${gi}:${vi}" ${incluso(P.tipo, v) ? "checked" : ""}><span>${esc(v.nome)}</span><small>${esc(v.det)}</small></label>`).join("")}
+      ${g.voci.map((v, vi) => riga(v, v.man ? rigaManuale(g, gi, v, vi) : `<label class="lst-voce"><input type="checkbox" data-lvoce="${gi}:${vi}" ${incluso(P.tipo, v) ? "checked" : ""}><span>${esc(v.nome)}</span><small>${esc(v.det)}</small></label>`)).join("")}
       ${g.aMano ? `<div class="man-add"><button class="btn small" data-action="lst-manadd" data-cat="${esc(g.titolo)}">Aggiungi a mano in ${esc(g.titolo)}</button></div>` : ""}
     </div>`;
   }).join("");
@@ -145,13 +196,14 @@ function disegna(view = $("#view")){
     <a class="wiz-back" href="#attrezzatura">← Attrezzatura</a>
     <div class="page-head"><div><h1>Scarica un listino</h1><p>${P.tipo === "inventario" ? "Lista di oggi, senza prezzi." : dal ? "Listino valido dal " + dataLunga(dal) + "." : "Data del listino da impostare in Impostazioni."}</p></div></div>
     <div class="lst-tipi">${TIPI.map(t => opzione("data-ltipo", "tipo", t.k, P.tipo, t.titolo, t.nota)).join("")}</div>
-    <p class="muted lst-nota">Le spunte partono dal foglio${P.tipo === "completo" || P.tipo === "servizi" ? " (servizi con Nel listino = Sì)" : P.tipo === "utilizzo" ? " (articoli con un prezzo di lavoro)" : ""}. Quello che cambi resta salvato per questo tipo di listino. <button class="btn small" data-action="lst-ripristina">Torna al foglio</button></p>
+    <p class="muted lst-nota">Le spunte e l’ordine partono dal foglio${P.tipo === "completo" || P.tipo === "servizi" ? " (servizi con Nel listino = Sì)" : P.tipo === "utilizzo" ? " (articoli con un prezzo di lavoro)" : ""}. Trascina ⠿ per cambiare l’ordine dentro una categoria. Quello che cambi resta salvato. <button class="btn small" data-action="lst-ripristina">Torna al foglio</button></p>
     ${corpo || `<p class="empty">Nessuna voce nel foglio per questo listino.</p>`}
     ${listaManuali(P.tipo) ? `<div class="man-add lst-altra"><button class="btn small" data-action="lst-manadd" data-cat="">Aggiungi a mano in un’altra categoria</button><span class="muted">Le voci aggiunte a mano restano nei dati dell’app, non nel foglio.</span></div>` : ""}
     <p class="err" id="lstErr" role="alert"></p>
     <div class="wiz-foot lst-foot"><span class="muted" id="lstConto"></span><button class="btn primary" data-action="lst-scarica">Scarica PDF</button></div>
   </div>`;
   view.querySelectorAll("[data-mezzo]").forEach(x => { x.indeterminate = true; });
+  if (!P.ascolto){ document.addEventListener("pointerdown", trascina); P.ascolto = true; }
   conta();
 }
 
@@ -168,15 +220,16 @@ function conta(){
 
 /* ---------- Dati per i template ---------- */
 function datiListino(tipo, l, dal){
-  const G = gruppi(tipo, l), si = k => G.some(g => g.voci.some(v => v.k === k && incluso(tipo, v)));
-  const fasi = l.categorieServizi.map(cat => ({NOME: cat, SERV: serviziDi(l, cat).filter(s => si("S:" + s.id)).map(s => {
+  const G = gruppi(tipo, l);
+  const scelti = g => g.voci.filter(v => incluso(tipo, v));
+  const fasi = G.filter(g => g.sezione === "Servizi" && !g.kit).map(g => ({NOME: g.titolo, SERV: scelti(g).map(({s}) => {
     // Il prezzo orario nel listino non va (11 dicembre 2026): ORA resta vuoto per i template vecchi.
     const nessuno = s.giornata === null && s.mezza === null;
     return {NOME: s.nome, DESCRIZIONE: s.descrizione || "", FASCE: s.fasce ? testoFasce(s.fasce).join(" · ") : "",
       GIORNATA: nessuno ? (s.fasce ? "a fasce" : "su preventivo") : prezzoO(s.giornata), MEZZA: prezzoO(s.mezza), ORA: ""};
   })})).filter(f => f.SERV.length);
-  const kit = l.kit.filter(k => k.attivo && si("K:" + k.nome)).map(k => ({NOME: k.nome, DESCRIZIONE: k.descrizione || "", GIORNATA: prezzoO(k.prezzo), MEZZA: prezzoO(k.prezzoMezza)}));
-  const att = G.filter(g => g.sezione !== "Servizi").map(g => ({NOME: g.titolo, voci: g.voci.filter(v => incluso(tipo, v))})).filter(g => g.voci.length);
+  const kit = G.filter(g => g.kit).flatMap(scelti).map(({kit: k}) => ({NOME: k.nome, DESCRIZIONE: k.descrizione || "", GIORNATA: prezzoO(k.prezzo), MEZZA: prezzoO(k.prezzoMezza)}));
+  const att = G.filter(g => g.sezione !== "Servizi").map(g => ({NOME: g.titolo, voci: scelti(g)})).filter(g => g.voci.length);
   const cat = listaManuali(tipo) === "noleggio" ? att.map(g => ({NOME: g.NOME, ART: g.voci.map(v => v.art)})) : [];
   const ucat = tipo === "utilizzo" ? att.map(g => ({NOME: g.NOME, UART: g.voci.map(v => v.uart)})) : [];
   return {DATA_LISTINO: dataLunga(dal), SERVIZI: (tipo === "completo" || tipo === "servizi") && (fasi.length || kit.length) ? true : "",
@@ -184,10 +237,9 @@ function datiListino(tipo, l, dal){
 }
 
 function datiInventario(l){
-  const G = gruppi("inventario", l), si = k => G.some(g => g.voci.some(v => v.k === k && incluso("inventario", v)));
-  const cat = l.categorie.map(c => {
-    const art = articoliDi(l, c, a => si("A:" + a.id));
-    return {NOME: c, CONTEGGIO: String(art.reduce((s, a) => s + a.q, 0)), ART: art.map(a => ({QTA: String(a.q), NOME: a.nome}))};
+  const cat = gruppi("inventario", l).map(g => {
+    const art = g.voci.filter(v => incluso("inventario", v)).map(v => v.a);
+    return {NOME: g.titolo, CONTEGGIO: String(art.reduce((s, a) => s + a.q, 0)), ART: art.map(a => ({QTA: String(a.q), NOME: a.nome}))};
   }).filter(c => c.ART.length);
   return {DATA: dataLunga(oggi()), CAT: cat, N_ARTICOLI: String(cat.reduce((s, c) => s + Number(c.CONTEGGIO), 0))};
 }
@@ -245,7 +297,11 @@ export function click(act, el){
     salvaImpostazioniDopo(e => gestisciErrore(e)); disegna();
     return true;
   }
-  if (act === "lst-ripristina"){ if (stato.impostazioni.listini) delete stato.impostazioni.listini[P.tipo]; salvaImpostazioniDopo(e => gestisciErrore(e)); disegna(); return true; }
+  if (act === "lst-ripristina"){
+    if (stato.impostazioni.listini) delete stato.impostazioni.listini[P.tipo];
+    const O = stato.impostazioni.listiniOrdine;
+    if (O) for (const f of new Set(gruppi(P.tipo, P.L).map(g => g.fam))) delete O[f];
+    salvaImpostazioniDopo(e => gestisciErrore(e)); disegna(); return true; }
   return false;
 }
 
