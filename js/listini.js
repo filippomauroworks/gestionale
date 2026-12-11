@@ -88,12 +88,13 @@ function ordina(fam, titolo, voci){
 
 // Trascinamento con la maniglia ⠿, con il mouse e con il dito (pointer events: il drag and drop di HTML
 // sul telefono non funziona). La riga si sposta tra le altre della stessa categoria; al rilascio si salva.
+// Si ascolta la finestra e non la maniglia: spostare la riga nella pagina fa perdere alla maniglia la presa
+// del puntatore, e con lei i movimenti successivi e il rilascio (la voce avanzava di un posto e non si salvava).
 function trascina(e){
   const h = e.target.closest?.("[data-lsposta]"); if (!h || e.button > 0) return;
   e.preventDefault();
   const riga = h.closest(".lst-riga"), gruppo = riga.parentElement;
   riga.classList.add("trascino");
-  h.setPointerCapture?.(e.pointerId);
   let scorri = 0, ultimaY = e.clientY;
   const sposta = y => {
     const altre = [...gruppo.querySelectorAll(":scope > .lst-riga")].filter(r => r !== riga);
@@ -108,17 +109,18 @@ function trascina(e){
     scorri = requestAnimationFrame(giro);
   };
   scorri = requestAnimationFrame(giro);
-  const muovi = ev => { ultimaY = ev.clientY; sposta(ev.clientY); };
-  const fine = () => {
+  const muovi = ev => { if (ev.pointerId !== e.pointerId) return; ev.preventDefault(); ultimaY = ev.clientY; sposta(ev.clientY); };
+  const fine = ev => {
+    if (ev.pointerId !== e.pointerId) return;
     cancelAnimationFrame(scorri);
-    h.removeEventListener("pointermove", muovi); h.removeEventListener("pointerup", fine); h.removeEventListener("pointercancel", fine);
+    removeEventListener("pointermove", muovi); removeEventListener("pointerup", fine); removeEventListener("pointercancel", fine);
     riga.classList.remove("trascino");
     const chiavi = [...gruppo.querySelectorAll(":scope > .lst-riga")].map(r => r.dataset.lk);
     ((stato.impostazioni.listiniOrdine ??= {})[gruppo.dataset.lfam] ??= {})[gruppo.dataset.ltit] = chiavi;
     salvaImpostazioniDopo(err => gestisciErrore(err));
     disegna();
   };
-  h.addEventListener("pointermove", muovi); h.addEventListener("pointerup", fine); h.addEventListener("pointercancel", fine);
+  addEventListener("pointermove", muovi, {passive: false}); addEventListener("pointerup", fine); addEventListener("pointercancel", fine);
 }
 
 /* ---------- Voci scritte a mano ----------
