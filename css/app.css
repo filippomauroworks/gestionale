@@ -399,3 +399,11 @@ textarea.inp{min-height:88px;resize:vertical;max-width:600px;line-height:1.45}
   .lst-voce small{grid-column:2;text-align:left;margin-top:-4px}
   .lst-foot{bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 }
+/* Voci scritte a mano nei listini */
+.lst-man{grid-template-columns:auto minmax(0,1fr);align-items:center;cursor:default}
+.lst-campi{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lst-campi .inp{min-height:36px;padding:6px 10px;max-width:260px;flex:1 1 180px}
+.lst-campi .inp.num{max-width:110px;flex:0 0 110px}
+.lst .man-add{padding:4px 4px 4px 28px}
+.lst-altra{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--rule);max-width:760px;font-size:14px}
+.lst .lst-altra{padding:12px 0}

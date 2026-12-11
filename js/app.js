@@ -296,7 +296,7 @@ document.addEventListener("click", e => {
 
 const erroreSalvataggio = e => gestisciErrore(e, () => salvaImpostazioni().catch(gestisciErrore));
 document.addEventListener("input", e => {
-  if (liste.input(e.target) || preventivi.input(e.target) || contratti.input(e.target) || cortesia.input(e.target) || archivio.input(e.target)) return;
+  if (liste.input(e.target) || preventivi.input(e.target) || contratti.input(e.target) || cortesia.input(e.target) || archivio.input(e.target) || listini.input(e.target)) return;
   const t = e.target, k = t.dataset.setting;
   if (!k || !stato.impostazioni || k === "tema") return;
   if (k === "maggiorazione"){

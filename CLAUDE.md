@@ -139,6 +139,7 @@ Come nel prototipo.
   - Tipi: listino completo (servizi e kit, poi noleggio), listino servizi (servizi e kit), listino noleggio, listino attrezzatura (prezzi di utilizzo: Prezzo lavoro giornata e mezza giornata; mezza mancante = trattino, 0 = "incluso"), lista attrezzatura senza prezzi.
   - Le spunte partono dal foglio: servizi con Nel listino = Sì, kit attivi, articoli Noleggiabile = Sì (noleggio), articoli con un prezzo di lavoro (utilizzo), tutti (inventario). Le scelte diverse dal foglio stanno in `impostazioni.json` (`listini: {tipo: {"S:PRO-001": false, "A:CAM-002": true, "K:Base": false}}`); "Torna al foglio" le cancella.
   - Nomi: `Listino_`, `ListinoServizi_`, `ListinoNoleggio_`, `ListinoAttrezzatura_` + `FilippoMauro_<data listino>`, `Inventario_FilippoMauro_<oggi>`.
+  - Voci scritte a mano (11 dicembre 2026), per esempio attrezzatura non sua: nel listino noleggio (anche nella parte noleggio del completo) e nel listino attrezzatura, "Aggiungi a mano" sotto ogni categoria o in un'altra categoria scritta a mano ("Altro" se vuota). Nome e prezzo al giorno (noleggio) o prezzi a giornata e mezza (attrezzatura; mezza vuota = trattino, 0 = incluso). Stanno in `impostazioni.json`, `listiniManuali: {noleggio: [...], utilizzo: [...]}`, mai nel foglio, con la spunta `M:<id>` come le altre voci. Non passano al preventivo, che ha già il suo "Aggiungi a mano".
 - **Impostazioni**:
   - Picker per Sheet Clienti, Sheet Attrezzatura, Sheet Archivio, le 4 cartelle archivio e gli 8 template;
   - etichetta del 4% ("Rivalsa INPS 4%");

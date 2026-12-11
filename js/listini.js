@@ -14,7 +14,7 @@ import { cercaPerNome, creaCartella, archivia, MIME_CARTELLA } from "./drive.js"
 import { scaricaPdf } from "./elenco.js";
 import { gestisciErrore, CollegamentoMancante } from "./errori.js";
 import { opzione, avanzamento } from "./procedura.js";
-import { eur, qta, oggi, dataLunga, testoFasce } from "./calcoli.js";
+import { eur, qta, oggi, dataLunga, testoFasce, centesimi } from "./calcoli.js";
 
 const TIPI = [
   {k: "completo", titolo: "Listino completo", nota: "Servizi e kit, poi l’attrezzatura a noleggio", file: "Listino"},
@@ -46,24 +46,67 @@ function gruppi(tipo, l){
     const kit = l.kit.filter(k => k.attivo).map(k => ({k: "K:" + k.nome, nome: "Kit " + k.nome, det: [k.prezzo !== null && `${eur(k.prezzo)}/giorno`, k.prezzoMezza !== null && `${eur(k.prezzoMezza)}/mezza`].filter(Boolean).join(" · "), def: true}));
     if (kit.length) out.push({sezione: "Servizi", titolo: "Kit attrezzatura con operatore", voci: kit});
   }
-  if (tipo === "completo" || tipo === "noleggio")
-    for (const cat of l.categorie){
-      const voci = articoliDi(l, cat, a => a.noleggiabile).map(a => ({k: "A:" + a.id, nome: a.nome, det: a.noleggio > 0 ? `${eur(a.noleggio)}/giorno` : "incluso", def: true}));
-      if (voci.length) out.push({sezione: "Noleggio", titolo: cat, voci});
+  // Attrezzatura: gli articoli del foglio e, sotto ogni categoria, quelli scritti a mano (voci di chi
+  // non è sua, per esempio). art e uart sono le righe per il template.
+  const lista = listaManuali(tipo);
+  if (lista){
+    const man = manuali(lista), extra = [...new Set(man.map(m => catManuale(m)).filter(c => !l.categorie.includes(c)))];
+    for (const cat of [...l.categorie, ...extra]){
+      const foglio = lista === "noleggio"
+        ? articoliDi(l, cat, a => a.noleggiabile).map(a => ({k: "A:" + a.id, nome: a.nome, det: a.noleggio > 0 ? `${eur(a.noleggio)}/giorno` : "incluso", def: true,
+            art: {NOME: a.nome, PREZZO: a.noleggio > 0 ? eur(a.noleggio) : "incluso"}}))
+        : articoliDi(l, cat, () => true).map(a => ({k: "A:" + a.id, nome: a.nome,
+            det: a.lavoro === null ? "senza prezzo di lavoro" : [`${a.lavoro > 0 ? eur(a.lavoro) : "incluso"}/giorno`, a.lavoroMezza !== null && `${a.lavoroMezza > 0 ? eur(a.lavoroMezza) : "incluso"}/mezza`].filter(Boolean).join(" · "),
+            def: a.lavoro !== null, uart: {NOME: a.nome, GIORNATA: uso(a.lavoro), MEZZA: uso(a.lavoroMezza)}}));
+      const aMano = man.filter(m => catManuale(m) === cat).map(m => ({k: "M:" + m.id, man: m, nome: m.nome.trim(), def: true,
+        art: {NOME: m.nome.trim(), PREZZO: uso(prezzoMan(m.prezzo))}, uart: {NOME: m.nome.trim(), GIORNATA: uso(prezzoMan(m.giornata)), MEZZA: uso(prezzoMan(m.mezza))}}));
+      if (foglio.length || aMano.length) out.push({sezione: lista === "noleggio" ? "Noleggio" : "Attrezzatura", titolo: cat, voci: [...foglio, ...aMano], aMano: lista, altra: extra.includes(cat)});
     }
-  if (tipo === "utilizzo")
-    for (const cat of l.categorie){
-      const voci = articoliDi(l, cat, () => true).map(a => ({k: "A:" + a.id, nome: a.nome,
-        det: a.lavoro === null ? "senza prezzo di lavoro" : [`${a.lavoro > 0 ? eur(a.lavoro) : "incluso"}/giorno`, a.lavoroMezza !== null && `${a.lavoroMezza > 0 ? eur(a.lavoroMezza) : "incluso"}/mezza`].filter(Boolean).join(" · "),
-        def: a.lavoro !== null}));
-      if (voci.length) out.push({sezione: "Attrezzatura", titolo: cat, voci});
-    }
+  }
   if (tipo === "inventario")
     for (const cat of l.categorie){
       const voci = articoliDi(l, cat, () => true).map(a => ({k: "A:" + a.id, nome: a.nome, det: "× " + a.q, def: true}));
       if (voci.length) out.push({sezione: "Attrezzatura", titolo: cat, voci});
     }
   return out;
+}
+
+/* ---------- Voci scritte a mano ----------
+   Nel listino noleggio (anche nella parte noleggio del completo) e nel listino attrezzatura si possono
+   aggiungere voci che non sono nel foglio. Restano nei dati dell'app, mai nel foglio:
+   listiniManuali: {noleggio: [{id, cat, nome, prezzo}], utilizzo: [{id, cat, nome, giornata, mezza}]}. */
+const listaManuali = tipo => tipo === "utilizzo" ? "utilizzo" : tipo === "completo" || tipo === "noleggio" ? "noleggio" : null;
+const manuali = lista => stato.impostazioni.listiniManuali?.[lista] || [];
+const catManuale = m => m.cat.trim() || "Altro";
+const prezzoMan = v => String(v ?? "").trim() === "" ? null : centesimi(v);   // null = non scritto
+// Prezzi di utilizzo e delle voci a mano: 0 è "incluso", quello mancante è un trattino.
+const uso = c => c === null || Number.isNaN(c) ? "—" : c > 0 ? eur(c) : "incluso";
+function nuovaManuale(lista, cat){
+  const l = (stato.impostazioni.listiniManuali ??= {})[lista] ??= [];
+  const id = "MAN-" + (Math.max(0, ...l.map(m => parseInt(m.id.slice(4), 10) || 0)) + 1);
+  l.push({id, cat, nome: "", prezzo: "", giornata: "", mezza: ""});
+  return id;
+}
+function erroreManuali(tipo, G){
+  for (const g of G) for (const v of g.voci){
+    if (!v.man || !incluso(tipo, v)) continue;
+    const m = v.man, nome = m.nome.trim();
+    if (!nome) return `Voce aggiunta a mano in ${g.titolo}: scrivi il nome, oppure toglila.`;
+    if (g.aMano === "noleggio" && !(prezzoMan(m.prezzo) >= 0)) return `${nome}: scrivi il prezzo al giorno (0 = incluso).`;
+    if (g.aMano === "utilizzo" && !(prezzoMan(m.giornata) >= 0)) return `${nome}: scrivi il prezzo a giornata (0 = incluso).`;
+    if (g.aMano === "utilizzo" && String(m.mezza).trim() && !(prezzoMan(m.mezza) >= 0)) return `${nome}: il prezzo a mezza giornata non è valido.`;
+  }
+  return "";
+}
+function rigaManuale(g, gi, v, vi){
+  const m = v.man, campo = (k, ph, cls = "inp num") => `<input class="${cls}" inputmode="decimal" data-lman="${esc(m.id)}" data-k="${k}" value="${esc(m[k])}" placeholder="${ph}" aria-label="${ph}">`;
+  return `<div class="lst-voce lst-man"><input type="checkbox" data-lvoce="${gi}:${vi}" ${incluso(P.tipo, v) ? "checked" : ""} aria-label="Includi ${esc(m.nome || "voce a mano")}">
+    <div class="lst-campi">
+      <input class="inp" data-lman="${esc(m.id)}" data-k="nome" value="${esc(m.nome)}" placeholder="Nome della voce" aria-label="Nome della voce">
+      ${g.altra ? `<input class="inp" data-lman="${esc(m.id)}" data-k="cat" value="${esc(m.cat)}" placeholder="Categoria" aria-label="Categoria">` : ""}
+      ${g.aMano === "noleggio" ? campo("prezzo", "€ al giorno") : campo("giornata", "€ giornata") + campo("mezza", "€ mezza")}
+      <button class="btn small man-x" data-action="lst-mantogli" data-id="${esc(m.id)}" aria-label="Togli ${esc(m.nome || "voce a mano")}" title="Togli">×</button>
+    </div></div>`;
 }
 
 const scelte = tipo => stato.impostazioni.listini?.[tipo] || {};
@@ -94,7 +137,8 @@ function disegna(view = $("#view")){
     sezione = g.sezione;
     return `${testa}<div class="lst-gruppo">
       <label class="lst-testa"><input type="checkbox" data-lgruppo="${gi}" ${n === g.voci.length ? "checked" : ""} ${n && n < g.voci.length ? "data-mezzo" : ""}><strong>${esc(g.titolo)}</strong><span class="muted" data-lconta="${gi}">${n} di ${g.voci.length}</span></label>
-      ${g.voci.map((v, vi) => `<label class="lst-voce"><input type="checkbox" data-lvoce="${gi}:${vi}" ${incluso(P.tipo, v) ? "checked" : ""}><span>${esc(v.nome)}</span><small>${esc(v.det)}</small></label>`).join("")}
+      ${g.voci.map((v, vi) => v.man ? rigaManuale(g, gi, v, vi) : `<label class="lst-voce"><input type="checkbox" data-lvoce="${gi}:${vi}" ${incluso(P.tipo, v) ? "checked" : ""}><span>${esc(v.nome)}</span><small>${esc(v.det)}</small></label>`).join("")}
+      ${g.aMano ? `<div class="man-add"><button class="btn small" data-action="lst-manadd" data-cat="${esc(g.titolo)}">Aggiungi a mano in ${esc(g.titolo)}</button></div>` : ""}
     </div>`;
   }).join("");
   view.innerHTML = `<div class="page lst">
@@ -103,6 +147,8 @@ function disegna(view = $("#view")){
     <div class="lst-tipi">${TIPI.map(t => opzione("data-ltipo", "tipo", t.k, P.tipo, t.titolo, t.nota)).join("")}</div>
     <p class="muted lst-nota">Le spunte partono dal foglio${P.tipo === "completo" || P.tipo === "servizi" ? " (servizi con Nel listino = Sì)" : P.tipo === "utilizzo" ? " (articoli con un prezzo di lavoro)" : ""}. Quello che cambi resta salvato per questo tipo di listino. <button class="btn small" data-action="lst-ripristina">Torna al foglio</button></p>
     ${corpo || `<p class="empty">Nessuna voce nel foglio per questo listino.</p>`}
+    ${listaManuali(P.tipo) ? `<div class="man-add lst-altra"><button class="btn small" data-action="lst-manadd" data-cat="">Aggiungi a mano in un’altra categoria</button><span class="muted">Le voci aggiunte a mano restano nei dati dell’app, non nel foglio.</span></div>` : ""}
+    <p class="err" id="lstErr" role="alert"></p>
     <div class="wiz-foot lst-foot"><span class="muted" id="lstConto"></span><button class="btn primary" data-action="lst-scarica">Scarica PDF</button></div>
   </div>`;
   view.querySelectorAll("[data-mezzo]").forEach(x => { x.indeterminate = true; });
@@ -129,12 +175,9 @@ function datiListino(tipo, l, dal){
       GIORNATA: nessuno ? (s.fasce ? "a fasce" : "su preventivo") : prezzoO(s.giornata), MEZZA: prezzoO(s.mezza), ORA: prezzoO(s.ora)};
   })})).filter(f => f.SERV.length);
   const kit = l.kit.filter(k => k.attivo && si("K:" + k.nome)).map(k => ({NOME: k.nome, DESCRIZIONE: k.descrizione || "", GIORNATA: prezzoO(k.prezzo), MEZZA: prezzoO(k.prezzoMezza)}));
-  const cat = tipo === "completo" || tipo === "noleggio" ? l.categorie.map(c => ({NOME: c, ART: articoliDi(l, c, a => a.noleggiabile && si("A:" + a.id))
-    .map(a => ({NOME: a.nome, PREZZO: a.noleggio > 0 ? eur(a.noleggio) : "incluso"}))})).filter(c => c.ART.length) : [];
-  // Prezzi di utilizzo: 0 è "incluso", la mezza giornata mancante è un trattino.
-  const uso = c => c === null ? "—" : c > 0 ? eur(c) : "incluso";
-  const ucat = tipo === "utilizzo" ? l.categorie.map(c => ({NOME: c, UART: articoliDi(l, c, a => si("A:" + a.id))
-    .map(a => ({NOME: a.nome, GIORNATA: uso(a.lavoro), MEZZA: uso(a.lavoroMezza)}))})).filter(c => c.UART.length) : [];
+  const att = G.filter(g => g.sezione !== "Servizi").map(g => ({NOME: g.titolo, voci: g.voci.filter(v => incluso(tipo, v))})).filter(g => g.voci.length);
+  const cat = listaManuali(tipo) === "noleggio" ? att.map(g => ({NOME: g.NOME, ART: g.voci.map(v => v.art)})) : [];
+  const ucat = tipo === "utilizzo" ? att.map(g => ({NOME: g.NOME, UART: g.voci.map(v => v.uart)})) : [];
   return {DATA_LISTINO: dataLunga(dal), SERVIZI: (tipo === "completo" || tipo === "servizi") && (fasi.length || kit.length) ? true : "",
     NOLEGGIO: cat.length ? true : "", UTILIZZO: ucat.length ? true : "", FASE: fasi, KIT: kit, CAT: cat, UCAT: ucat};
 }
@@ -155,6 +198,9 @@ async function scarica(){
     const tpl = inv ? f.tplInv : f.tplLis;
     if (!tpl) throw new CollegamentoMancante(inv ? "Template INV — Lista attrezzatura completa" : "Template LIS — Listino prezzi");
     if (!inv && !dal){ modal("Manca la data del listino", "<p>Imposta “Listino valido dal” in Impostazioni: compare in testa al listino.</p>", [{label: "Chiudi"}, {label: "Vai alle Impostazioni", primary: true, fn: () => { location.hash = "impostazioni"; }}]); return; }
+    const errMan = erroreManuali(tipo, gruppi(tipo, P.L));
+    if (errMan){ $("#lstErr").textContent = errMan; return; }
+    $("#lstErr").textContent = "";
     const passo = avanzamento(inv ? "Genero la lista completa" : "Genero il listino");
     passo("Leggo il foglio Attrezzatura");
     ricarica();
@@ -182,13 +228,41 @@ async function scarica(){
 }
 
 /* ---------- Eventi ---------- */
-export function click(act){
+export function click(act, el){
   if (act === "lst-scarica"){ scarica(); return true; }
+  if (act === "lst-manadd"){
+    const id = nuovaManuale(listaManuali(P.tipo), el.dataset.cat);
+    salvaImpostazioniDopo(e => gestisciErrore(e)); disegna();
+    document.querySelector(`[data-lman="${CSS.escape(id)}"][data-k="${el.dataset.cat ? "nome" : "cat"}"]`)?.focus();
+    return true;
+  }
+  if (act === "lst-mantogli"){
+    const lista = listaManuali(P.tipo), l = stato.impostazioni.listiniManuali?.[lista] || [];
+    const i = l.findIndex(m => m.id === el.dataset.id);
+    if (i >= 0) l.splice(i, 1);
+    for (const t of Object.values(stato.impostazioni.listini || {})) delete t["M:" + el.dataset.id];
+    salvaImpostazioniDopo(e => gestisciErrore(e)); disegna();
+    return true;
+  }
   if (act === "lst-ripristina"){ if (stato.impostazioni.listini) delete stato.impostazioni.listini[P.tipo]; salvaImpostazioniDopo(e => gestisciErrore(e)); disegna(); return true; }
   return false;
 }
 
+const manualeDi = el => manuali(listaManuali(P.tipo)).find(m => m.id === el.dataset.lman);
+export function input(el){
+  if (el.dataset.lman === undefined || el.dataset.k === "cat") return false;
+  const m = manualeDi(el); if (!m) return true;
+  m[el.dataset.k] = el.value;
+  salvaImpostazioniDopo(e => gestisciErrore(e));
+  return true;
+}
+
 export function change(el){
+  // La categoria si applica quando si esce dal campo: la voce passa sotto il suo gruppo.
+  if (el.dataset.lman !== undefined){
+    if (el.dataset.k === "cat"){ const m = manualeDi(el); if (m){ m.cat = el.value; salvaImpostazioniDopo(e => gestisciErrore(e)); disegna(); } }
+    return true;
+  }
   if (el.dataset.ltipo !== undefined){ P.tipo = el.value; disegna(); return true; }
   const G = P.L && gruppi(P.tipo, P.L);
   if (el.dataset.lvoce !== undefined){
