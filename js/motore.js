@@ -162,7 +162,9 @@ function fasiBlocchi(doc, dati){
       // L'interruzione di pagina del marcatore passa al primo paragrafo del blocco,
       // ma non se prima c'era solo un blocco tolto (eviterebbe una pagina vuota).
       const dopo = lista[a + 1];
-      if (lista[a].paragraph.paragraphStyle?.pageBreakBefore && dopo?.paragraph && !chiusiSpenti.has(a - 1))
+      let prima = a - 1;   // i paragrafi vuoti tra un blocco tolto e il marcatore non contano
+      while (prima > 0 && lista[prima].paragraph && !testoPar(lista[prima]).trim() && !chiusiSpenti.has(prima)) prima--;
+      if (lista[a].paragraph.paragraphStyle?.pageBreakBefore && dopo?.paragraph && !chiusiSpenti.has(prima))
         out.push({updateParagraphStyle: {range: {startIndex: dopo.startIndex, endIndex: dopo.startIndex + 1}, paragraphStyle: {pageBreakBefore: true}, fields: "pageBreakBefore"}});
       out.push(...cancellaParagrafo({el: lista[a], cont: {corpo: lista}, i: a}));
     } else out.push(...cancellaTratto(lista, a, b));

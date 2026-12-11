@@ -5,7 +5,7 @@
 
 import { leggiFoglio } from "./fogli.js";
 import { stato } from "./dati.js";
-import { centesimi, numero } from "./calcoli.js";
+import { centesimi, numero, ordinaFasce } from "./calcoli.js";
 
 const si = v => /^(s[iì]|true|vero|x|1)$/i.test(String(v ?? "").trim());
 // Un trattino o una barra da soli valgono "vuoto" (nel foglio si usano al posto della cella vuota).
@@ -98,6 +98,18 @@ export async function listino(){
     descrizione: testo(r["Descrizione per il cliente"]), nota: testo(r["Nota"]), notaObbligatoria: si(r["Nota obbligatoria"]),
     nelListino: si(r["Nel listino"]), attivo: si(r["Attivo"]), noteInterne: r["Note interne"]
   }));
+  /* Fasce di prezzo (scheda facoltativa): per un servizio, il prezzo dipende da quante unità (es. foto).
+     Una riga per fascia: Fino a (vuoto = oltre l'ultima soglia), Prezzo, Prezzo per unità oltre, Unità. */
+  const fasce = {};
+  for (const r of s["Fasce di prezzo"] || []){
+    const id = testo(r["Servizio"]), p = prezzo(r["Prezzo"]);
+    if (!id || p === null) continue;
+    const f = fasce[id] ??= {unita: "", righe: []};
+    f.unita ||= testo(r["Unità"]);
+    const fino = testo(r["Fino a"]);
+    f.righe.push({fino: fino === "" ? null : Math.floor(numero(fino)), prezzo: p, oltre: prezzo(r["Prezzo per unità oltre"])});
+  }
+  for (const sv of servizi) sv.fasce = fasce[sv.id] ? ordinaFasce(fasce[sv.id]) : null;
   const kit = s["Kit"].filter(r => r["Nome"]).map(r => ({
     livello: r["Livello"], nome: String(r["Nome"]).trim(), descrizione: testo(r["Descrizione per il cliente"]),
     soglia: prezzo(r["Soglia giornata"]), prezzo: prezzo(r["Prezzo giornata"]),

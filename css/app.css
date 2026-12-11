@@ -383,3 +383,19 @@ textarea.inp{min-height:88px;resize:vertical;max-width:600px;line-height:1.45}
   .lavoro-gb{text-align:left}
   .arch-filtri .inp,.arch-filtri .search{max-width:none;flex:1 1 140px}
 }
+
+/* Scarica un listino: tipo e voci da includere */
+.lst-tipi{margin:4px 0 8px}
+.lst-nota{font-size:14px;max-width:640px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.lst-gruppo{border-top:1px solid var(--rule);padding:6px 0 10px;max-width:760px}
+.lst-testa{display:flex;gap:10px;align-items:baseline;padding:8px 4px;cursor:pointer}
+.lst-testa strong{font-family:var(--serif);font-weight:500;font-size:19px}
+.lst-voce{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:5px 4px 5px 28px;cursor:pointer}
+.lst-voce small{color:var(--muted);font-size:13px;text-align:right}
+.lst input[type=checkbox]{accent-color:var(--accent)}
+.lst-foot{position:sticky;bottom:0;background:var(--bg);align-items:center;padding-bottom:16px}
+@media (max-width:760px){
+  .lst-voce{grid-template-columns:auto minmax(0,1fr);padding-left:22px}
+  .lst-voce small{grid-column:2;text-align:left;margin-top:-4px}
+  .lst-foot{bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+}

@@ -122,3 +122,32 @@ export const inLettere = n => { const s = intero(n); return s.length > 3 && s.en
 export const euroInLettere = c => `${inLettere(Math.floor(c / 100))}/${String(c % 100).padStart(2, "0")} euro`;
 // 10 → "dieci (10)"
 export const conLettere = n => `${inLettere(n)} (${n})`;
+
+/* ---------- Fasce di prezzo (es. post-produzione foto) ----------
+   f = {unita: "foto", righe: [{fino: 100, prezzo, oltre}, …]}: prezzi in centesimi, fino = null per la fascia
+   aperta oltre l'ultima soglia, dove si aggiunge "oltre" per ogni unità sopra quella soglia. */
+export function ordinaFasce(f){
+  const righe = f.righe.filter(r => r.fino === null || r.fino > 0).sort((a, b) => (a.fino ?? Infinity) - (b.fino ?? Infinity));
+  return {unita: f.unita || "unità", righe};
+}
+const sogliaMax = f => Math.max(0, ...f.righe.filter(r => r.fino !== null).map(r => r.fino));
+// Prezzo per n unità: {importo, extra (unità oltre l'ultima soglia), riga}, oppure null se nessuna fascia copre n.
+export function prezzoFasce(f, n){
+  if (!f || !(n >= 1)) return null;
+  const r = f.righe.find(x => x.fino !== null && n <= x.fino);
+  if (r) return {importo: r.prezzo, extra: 0, riga: r};
+  const aperta = f.righe.find(x => x.fino === null);
+  if (!aperta) return null;
+  const extra = Math.max(0, n - sogliaMax(f));
+  return {importo: aperta.prezzo + extra * (aperta.oltre || 0), extra, riga: aperta};
+}
+// "Fino a 100 foto 100,00 €", "101–200 foto 180,00 €", "Oltre 300 foto 250,00 € + 0,75 € a foto"
+export function testoFasce(f){
+  let da = 1;
+  return f.righe.map(r => {
+    if (r.fino === null) return `Oltre ${sogliaMax(f)} ${f.unita} ${eur(r.prezzo)}${r.oltre ? ` + ${eur(r.oltre)} a ${f.unita}` : ""}`;
+    const t = da === 1 ? `Fino a ${r.fino} ${f.unita} ${eur(r.prezzo)}` : `${da}–${r.fino} ${f.unita} ${eur(r.prezzo)}`;
+    da = r.fino + 1;
+    return t;
+  });
+}

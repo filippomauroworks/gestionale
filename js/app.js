@@ -8,6 +8,7 @@ import * as contratti from "./contratti.js";
 import * as cortesia from "./cortesia.js";
 import * as link from "./link.js";
 import * as archivio from "./archivio.js";
+import * as listini from "./listini.js";
 import { documenti, ultima, trova } from "./registro.js";
 import { apriModifica, caricaPdf } from "./riapertura.js";
 import { rigaDocumento, scaricaPdf } from "./elenco.js";
@@ -244,13 +245,13 @@ async function provaTemplate(){
 }
 
 /* ---------- Router ---------- */
-const TITLES = {home:"Home", attrezzatura:"Attrezzatura", "attrezzatura-nuova":"Attrezzatura", preventivi:"Preventivi", "preventivi-nuovo":"Preventivi", contratti:"Contratti", "contratti-nuovo":"Contratti", cortesia:"Copie di cortesia", "cortesia-verifica":"Copie di cortesia", archivio:"Archivio", link:"I miei link", impostazioni:"Impostazioni"};
+const TITLES = {home:"Home", attrezzatura:"Attrezzatura", "attrezzatura-nuova":"Attrezzatura", preventivi:"Preventivi", "preventivi-nuovo":"Preventivi", contratti:"Contratti", "contratti-nuovo":"Contratti", cortesia:"Copie di cortesia", "cortesia-verifica":"Copie di cortesia", archivio:"Archivio", listino:"Attrezzatura", link:"I miei link", impostazioni:"Impostazioni"};
 const PROCEDURE = {"attrezzatura-nuova": "attrezzatura", "preventivi-nuovo": "preventivi", "contratti-nuovo": "contratti", "cortesia-verifica": "cortesia"};
 function route(){
   if (!stato.impostazioni) return;
   let h = location.hash.slice(1) || "home";
   if (!TITLES[h]) h = "home";
-  const base = PROCEDURE[h] || h;
+  const base = PROCEDURE[h] || (h === "listino" ? "attrezzatura" : h);
   document.body.classList.toggle("in-wiz", !!PROCEDURE[h]);
   document.querySelectorAll("[data-nav]").forEach(a => { if (a.dataset.nav === base) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   $("#topTitle").textContent = TITLES[h];
@@ -266,6 +267,7 @@ function route(){
   else if (h === "cortesia-verifica"){ const html = cortesia.vistaVerifica(); if (!html) return; v.innerHTML = html; cortesia.aggiorna(); }
   else if (h === "link"){ link.vistaLink(v); return; }
   else if (h === "archivio"){ archivio.vistaArchivio(v); return; }
+  else if (h === "listino"){ listini.vistaListini(v); return; }
   else if (h === "impostazioni"){
     v.innerHTML = impostazioni();
     TUTTI_COLLEGAMENTI.filter(c => stato.impostazioni.file[c.k] && !verifiche[c.k]).forEach(verifica);
@@ -279,7 +281,7 @@ document.addEventListener("click", e => {
   const a = e.target.closest("[data-action]");
   if (!a) return;
   const act = a.dataset.action;
-  if (liste.click(act, a) || preventivi.click(act, a) || contratti.click(act, a) || cortesia.click(act, a) || link.click(act, a) || archivio.click(act, a)) return;
+  if (liste.click(act, a) || preventivi.click(act, a) || contratti.click(act, a) || cortesia.click(act, a) || link.click(act, a) || archivio.click(act, a) || listini.click(act, a)) return;
   if (act === "modifica"){ e.preventDefault(); const d = trova(a.dataset.codice, a.dataset.tipo); if (d) apriModifica(d, +a.dataset.v); }
   else if (act === "carica-pdf") caricaPdf(a.dataset.tipo);
   else if (act === "scarica-pdf"){ e.preventDefault(); scaricaPdf(a.dataset.id, a.dataset.nome).catch(err => gestisciErrore(err)); }
@@ -307,7 +309,7 @@ document.addEventListener("input", e => {
   salvaImpostazioniDopo(erroreSalvataggio);
 });
 document.addEventListener("change", e => {
-  if (liste.change(e.target) || preventivi.change(e.target) || contratti.change(e.target) || cortesia.change(e.target) || archivio.change(e.target)) return;
+  if (liste.change(e.target) || preventivi.change(e.target) || contratti.change(e.target) || cortesia.change(e.target) || archivio.change(e.target) || listini.change(e.target)) return;
   const t = e.target;
   if (t.dataset.setting === "tema" && stato.impostazioni){
     stato.impostazioni.tema = t.value;

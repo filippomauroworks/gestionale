@@ -59,6 +59,7 @@ L'app legge le colonne **per nome di intestazione**, mai per posizione. Salta le
 - **Attrezzatura Officina 38** (scheda facoltativa, 16 novembre 2026): Sezione, Categoria, Prodotto, Quantità. È un'eccezione: l'attrezzatura che Officina 38 gli mette a disposizione quando lavora con loro. Niente ID né prezzi; la colonna Sezione si ignora, le categorie seguono l'ordine in cui compaiono. Vale solo per il cliente il cui nome nel foglio Clienti contiene "Officina 38" (`CLIENTE_ESTERNO` in `js/anagrafiche.js`). Se la scheda manca non è un errore.
 
 - **I miei link** (scheda facoltativa, 18 novembre 2026): Servizio, Link. Alimenta la sezione "I miei link" dell'app; una riga senza link compare spenta ("Link da aggiungere nel foglio").
+- **Fasce di prezzo** (scheda facoltativa, 11 dicembre 2026): Servizio (ID del foglio Servizi), Fino a, Prezzo, Prezzo per unità oltre, Unità (es. `foto`). Una riga per fascia; "Fino a" vuoto è la fascia oltre l'ultima soglia, dove si aggiunge il prezzo per ogni unità in più (post-produzione foto: fino a 100 → 100 €, 101–200 → 180 €, 201–300 → 250 €, oltre 300 → 250 € + 0,75 € a foto oltre la 300ª). Calcolo in `prezzoFasce` e testo in `testoFasce` (`js/calcoli.js`).
 
 Tutti i prezzi nei fogli sono al netto della rivalsa del 4% e del bollo.
 
@@ -134,10 +135,10 @@ Come nel prototipo.
   - validazione che blocca l'avanzamento con un messaggio chiaro;
   - riepilogo finale con cartella e nomi dei file;
   - pannello laterale live (a destra su desktop, a scomparsa dal basso su mobile).
-- **Attrezzatura**, menu "Scarica":
-  - listino completo (pagina servizi e kit, pagina noleggio);
-  - listino noleggio;
-  - lista attrezzatura completa senza prezzi.
+- **Attrezzatura**, "Scarica un listino" (`js/listini.js`, pagina `#listino`, 11 dicembre 2026): si sceglie il tipo e, voce per voce o per gruppo, cosa includere.
+  - Tipi: listino completo (servizi e kit, poi noleggio), listino servizi (servizi e kit), listino noleggio, listino attrezzatura (prezzi di utilizzo: Prezzo lavoro giornata e mezza giornata; mezza mancante = trattino, 0 = "incluso"), lista attrezzatura senza prezzi.
+  - Le spunte partono dal foglio: servizi con Nel listino = Sì, kit attivi, articoli Noleggiabile = Sì (noleggio), articoli con un prezzo di lavoro (utilizzo), tutti (inventario). Le scelte diverse dal foglio stanno in `impostazioni.json` (`listini: {tipo: {"S:PRO-001": false, "A:CAM-002": true, "K:Base": false}}`); "Torna al foglio" le cancella.
+  - Nomi: `Listino_`, `ListinoServizi_`, `ListinoNoleggio_`, `ListinoAttrezzatura_` + `FilippoMauro_<data listino>`, `Inventario_FilippoMauro_<oggi>`.
 - **Impostazioni**:
   - Picker per Sheet Clienti, Sheet Attrezzatura, Sheet Archivio, le 4 cartelle archivio e gli 8 template;
   - etichetta del 4% ("Rivalsa INPS 4%");
@@ -163,6 +164,7 @@ Come nel prototipo.
    - **Unità**: Giornata, Mezza giornata, Ora e Forfait sono sempre selezionabili; Fisso solo se Prezzo fisso ha un valore (anche 0). Il prezzo si precompila dal listino e si modifica; se manca, si scrive a mano.
    - **Campi**: quantità, risorse (persone) e prezzo; per Fisso solo quantità e prezzo; per Forfait solo l'importo.
    - **Giornate con una mezza**: a Giornata la quantità può finire in ,5 (1,5 · 2,5…). Le giornate intere costano il prezzo di giornata, la mezza il prezzo di mezza giornata (campo "Prezzo mezza", precompilato dal listino): 1,5 = 300 + 180. Nel preventivo: "2 giornate e 1 mezza giornata", prezzo "300,00 € / 180,00 €". Altri decimali a Giornata non sono ammessi.
+   - **A fasce** (11 dicembre 2026): unità dei servizi con righe nella scheda "Fasce di prezzo", proposta per prima. Si scrive il numero di unità (es. foto) e il prezzo viene dalla fascia; "Prezzo a mano" lo sostituisce. Nel preventivo la quantità è `250 foto` e il prezzo `a fasce`, oppure per esteso oltre l'ultima fascia (`250,00 € + 0,75 € × 50`).
    - **Pagamento**, selettore a tre posizioni: Nel totale / Inclusa (0 €, scritto "Inclusa") / A consuntivo (fuori dal totale, con stima facoltativa).
    - **Prezzo scontato** (spunta, 19 novembre 2026, solo per le voci nel totale): campo "Nuovo importo", vuoto = 0 €. Conta il nuovo importo; nel PDF la colonna Importo mostra l'importo pieno barrato e sotto il nuovo. Nei dati si scrive `~~600,00 €~~` + a capo (`\u000b`) + `500,00 €`; dopo la compilazione `barraTesto` (`js/impagina.js`) barra il testo tra i segni e li toglie. Si somma allo sconto generale del passo Totale. La riga del kit non ce l'ha.
    - **Spesa esterna**: casella che parte attiva se il foglio dice Sì. Al posto di unità e prezzo chiede il costo IVA inclusa, mostra costo × (1 + maggiorazione) e una "Cifra a preventivo" facoltativa per arrotondare. Se la cifra è sotto il calcolato lo segnala in rosso.
@@ -232,8 +234,8 @@ Il pannello laterale mostra i totali per fase, attrezzatura, noleggi, totale ser
 - Il cliente si sceglie da un menu a tendina (con 15+ clienti l'elenco a pulsanti del prototipo era troppo lungo); nel noleggio è obbligatorio.
 - "Partire da un preventivo" arriva con il punto 4, quando esistono i preventivi.
 - Trello dall'elenco: le righe si salvano nel JSON della lista alla generazione, così restano uguali anche se il foglio cambia.
-- Listini e inventario (menu "Scarica") si generano nella cartella "Listini e inventario" dentro i dati dell'app e si scaricano in PDF. Nomi: `Listino_FilippoMauro_<data listino>`, `ListinoNoleggio_FilippoMauro_<data listino>`, `Inventario_FilippoMauro_<oggi>`. Rigenerare lo stesso listino manda il precedente nel cestino (non sono documenti d'archivio).
-- Nel listino completo il noleggio parte su una pagina nuova: l'interruzione di pagina del marcatore `{{#NOLEGGIO}}` passa al titolo, tranne quando prima c'era solo un blocco tolto.
+- Listini e inventario si generano nella cartella "Listini e inventario" dentro i dati dell'app e si scaricano in PDF (nomi e scelta delle voci: sezione 4). Rigenerare lo stesso listino archivia il precedente (sezione 9).
+- Nel listino il noleggio e l'attrezzatura con i prezzi di utilizzo partono su una pagina nuova: l'interruzione di pagina dei marcatori `{{#NOLEGGIO}}` e `{{#UTILIZZO}}` passa al titolo, tranne quando prima (saltando i paragrafi vuoti) c'è un blocco tolto.
 
 ### 5.3 Contratto (9 passi)
 

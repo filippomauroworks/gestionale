@@ -19,7 +19,8 @@ export const SCHEMI = {
     "Categorie servizi": ["Categoria", "Ordine", "Prefisso ID", "Prossimo ID"],
     "Kit": ["Livello", "Nome", "Descrizione per il cliente", "Soglia giornata", "Prezzo giornata", "Soglia mezza giornata", "Prezzo mezza giornata", "Attivo", "Note interne"],
     "Attrezzatura Officina 38": ["Categoria", "Prodotto", "Quantità"],
-    "I miei link": ["Servizio", "Link"]
+    "I miei link": ["Servizio", "Link"],
+    "Fasce di prezzo": ["Servizio", "Fino a", "Prezzo", "Prezzo per unità oltre", "Unità"]
   },
   // Una sola scheda con due tabelle affiancate: i lavori (A–F) e gli hard disk (I–J).
   // "Hard disk" compare due volte nella prima riga: "#2" indica la seconda colonna con quel nome.
@@ -29,7 +30,7 @@ export const SCHEMI = {
 };
 
 // Schede che possono mancare: se non ci sono, nessun problema (se ci sono, le colonne devono esserci).
-export const FACOLTATIVE = new Set(["Attrezzatura Officina 38", "I miei link"]);
+export const FACOLTATIVE = new Set(["Attrezzatura Officina 38", "I miei link", "Fasce di prezzo"]);
 
 // Confronto tollerante: maiuscole, spazi doppi e spazi ai lati non contano.
 const norm = s => String(s ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();

@@ -162,12 +162,15 @@ Modalità di pagamento e note stanno nel **piè di pagina** (tabella a tre colon
 | Segnaposto | Contenuto |
 |---|---|
 | `{{DATA_LISTINO}}` | Data dalle Impostazioni |
-| `{{#SERVIZI}}` | Pagina servizi e kit. Nel "solo noleggio" viene tolta |
-| `{{FASE.NOME}}`, `{{SERV.NOME}}`, `{{SERV.DESCRIZIONE}}` | Servizi con Nel listino = Sì |
-| `{{SERV.GIORNATA}}`, `{{SERV.MEZZA}}`, `{{SERV.ORA}}` | `300,00 €` oppure `—`. Se manca ogni prezzo: `su preventivo` nella prima colonna |
+| `{{#SERVIZI}}` | Pagina servizi e kit: nel listino completo e in quello dei servizi |
+| `{{FASE.NOME}}`, `{{SERV.NOME}}`, `{{SERV.DESCRIZIONE}}` | Servizi scelti (si parte da Nel listino = Sì) |
+| `{{SERV.FASCE}}` | Le fasce di prezzo del servizio in una riga (`Fino a 100 foto 100,00 € · 101–200 foto 180,00 € · …`); vuoto per gli altri servizi, e il paragrafo non si scrive |
+| `{{SERV.GIORNATA}}`, `{{SERV.MEZZA}}`, `{{SERV.ORA}}` | `300,00 €` oppure `—`. Se manca ogni prezzo: `a fasce` per i servizi con le fasce, altrimenti `su preventivo`, nella prima colonna |
 | `{{KIT.NOME}}`, `{{KIT.DESCRIZIONE}}`, `{{KIT.GIORNATA}}`, `{{KIT.MEZZA}}` | Dal foglio Kit |
-| `{{#NOLEGGIO}}` | Pagina noleggio |
-| `{{CAT.NOME}}`, `{{ART.NOME}}`, `{{ART.PREZZO}}` | Articoli con Noleggiabile = Sì e Attivo = Sì. Con prezzo di noleggio 0 il prezzo è `incluso` |
+| `{{#NOLEGGIO}}` | Pagina noleggio: nel listino completo e in quello del noleggio |
+| `{{CAT.NOME}}`, `{{ART.NOME}}`, `{{ART.PREZZO}}` | Articoli scelti tra quelli con Noleggiabile = Sì e Attivo = Sì. Con prezzo di noleggio 0 il prezzo è `incluso` |
+| `{{#UTILIZZO}}` | Pagina dell'attrezzatura con i prezzi di utilizzo (11 dicembre 2026), dopo `{{/NOLEGGIO}}`, con l'interruzione di pagina sul marcatore come `{{#NOLEGGIO}}`. Solo nel listino attrezzatura |
+| `{{UCAT.NOME}}`, `{{UART.NOME}}`, `{{UART.GIORNATA}}`, `{{UART.MEZZA}}` | Articoli scelti con i prezzi di lavoro a giornata e mezza giornata: 0 è `incluso`, la mezza mancante è `—` |
 
 ## INV — Lista attrezzatura completa
 

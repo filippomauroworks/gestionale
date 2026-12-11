@@ -4,14 +4,13 @@
 
 import { $, esc, store, toast, modal, closeModal } from "./util.js";
 import { stato } from "./dati.js";
-import { clienti, listino, righeCliente, ricarica, eClienteEsterno } from "./anagrafiche.js";
+import { clienti, listino, righeCliente, eClienteEsterno } from "./anagrafiche.js";
 import { prossimoCodice, prossimaVersione, registra, documenti, trova, datiVersione } from "./registro.js";
 import { cartellaCliente, generaDocumento } from "./genera.js";
 import { togliIntestazione } from "./impagina.js";
-import { cercaPerNome, creaCartella, archivia, MIME_CARTELLA } from "./drive.js";
 import { articoloManuale, elencoManuali, nuovoManuale, togliManuale, copiaManuali, erroreManuali, campoNome, campoPrezzo, tastoTogli, tastoAggiungi } from "./manuali.js";
 import { nomeFile, nomeCartellaCliente } from "./nomi.js";
-import { rigaDocumento, filtra, linkDoc, scaricaPdf } from "./elenco.js";
+import { rigaDocumento, filtra, linkDoc } from "./elenco.js";
 import { gestisciErrore, CollegamentoMancante } from "./errori.js";
 import { opzione, interruttore, selezione, barraPassi, salvata, copia, avanzamento, campoDate, azioneDate, erroreDate } from "./procedura.js";
 import { registraApritore, avvisoModifica, ultimaVersione } from "./riapertura.js";
@@ -101,9 +100,7 @@ export function vistaSezione(){
     <div class="page-head"><div><h1>Attrezzatura</h1><p>Liste per i lavori e i noleggi, inventario completo.</p></div>
       <div class="actions"><button class="btn" data-action="carica-pdf" data-tipo="ATT">Carica PDF</button><button class="btn primary" data-action="lista-nuova">Nuova lista</button></div></div>
     <div class="block" style="margin-bottom:28px"><div><h2 style="margin:0">Listini e inventario</h2><div class="muted">${dal ? "Listino valido dal " + dataLunga(dal) : "Data del listino da impostare in Impostazioni"}.</div></div>
-      <div class="actions" style="align-items:center">${selezione(`id="dlKind" style="max-width:290px" aria-label="Cosa scaricare"`,
-        [["completo", "Listino completo (servizi e noleggio)"], ["noleggio", "Listino noleggio attrezzatura"], ["inventario", "Lista attrezzatura senza prezzi"]], "completo")}
-        <button class="btn" data-action="scarica-listino">Scarica PDF</button></div></div>
+      <div class="actions" style="align-items:center"><a class="btn" href="#listino">Scarica un listino</a></div></div>
     <div class="toolbar"><input class="search" type="search" placeholder="Cerca per cliente, lavoro o codice" data-filter aria-label="Cerca"><span class="muted" style="font-size:14px">${docs.length} ${docs.length === 1 ? "lista" : "liste"}</span></div>
     <div id="docs">${docs.length ? docs.map(d => rigaDocumento(d, {extra: `<button class="btn small" data-action="lista-trello" data-codice="${esc(d.codice)}">Trello</button>`})).join("")
       : `<p class="empty">Nessuna lista. Inizia da “Nuova lista”.</p>`}</div>
@@ -477,63 +474,9 @@ async function genera(){
   }
 }
 
-/* ---------- Listini e inventario ---------- */
-async function scaricaListino(tipo){
-  const f = stato.impostazioni.file, dal = stato.impostazioni.listinoDal;
-  try {
-    const inv = tipo === "inventario";
-    const tpl = inv ? f.tplInv : f.tplLis;
-    if (!tpl) throw new CollegamentoMancante(inv ? "Template INV — Lista attrezzatura completa" : "Template LIS — Listino prezzi");
-    if (!inv && !dal){ modal("Manca la data del listino", "<p>Imposta “Listino valido dal” in Impostazioni: compare in testa al listino.</p>", [{label: "Chiudi"}, {label: "Vai alle Impostazioni", primary: true, fn: () => { location.hash = "impostazioni"; }}]); return; }
-    const passo = avanzamento(inv ? "Genero la lista completa" : "Genero il listino");
-    passo("Leggo il foglio Attrezzatura");
-    ricarica();
-    const l = await listino();
-    const dati = inv ? datiInventario(l) : datiListino(l, tipo === "completo", dal);
-    const nome = inv ? `Inventario_FilippoMauro_${oggi()}` : `${tipo === "completo" ? "Listino" : "ListinoNoleggio"}_FilippoMauro_${dal}`;
-    passo("Preparo la cartella");
-    const cart = (await cercaPerNome("Listini e inventario", {parent: stato.cartella, mime: MIME_CARTELLA}))[0] || await creaCartella("Listini e inventario", stato.cartella);
-    // Lo stesso listino rigenerato prende il posto del precedente, che non va nel cestino: si rinomina
-    // con la data di oggi e si sposta nella sottocartella "Archivio".
-    const vecchi = [...await cercaPerNome(nome, {parent: cart.id}), ...await cercaPerNome(nome + ".pdf", {parent: cart.id})];
-    if (vecchi.length){
-      passo("Archivio la versione precedente");
-      const arch = (await cercaPerNome("Archivio", {parent: cart.id, mime: MIME_CARTELLA}))[0] || await creaCartella("Archivio", cart.id);
-      const quando = new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "_").replace(":", "-");
-      for (const v of vecchi) await archivia(v.id, cart.id, arch.id, v.name.replace(/(\.pdf)?$/, `_archiviato_${quando}$1`));
-    }
-    const r = await generaDocumento({template: tpl.id, cartella: cart.id, nome, dati}, passo);
-    passo("Scarico il PDF");
-    await scaricaPdf(r.pdf.id, nome);
-    closeModal();
-    toast(r.rimasti.length ? `Scaricato, ma restano segnaposto: ${r.rimasti.join(", ")}` : "PDF scaricato. Una copia resta in “Listini e inventario”.");
-  } catch(e){ closeModal(); gestisciErrore(e, () => scaricaListino(tipo)); }
-}
-
-function datiListino(l, completo, dal){
-  const prezzoO = c => c === null ? "—" : eur(c);
-  const fasi = l.categorieServizi.map(cat => ({NOME: cat, SERV: l.servizi.filter(s => s.attivo && s.nelListino && s.cat === cat).map(s => {
-    const nessuno = s.giornata === null && s.mezza === null && s.ora === null;
-    return {NOME: s.nome, DESCRIZIONE: s.descrizione || "", GIORNATA: nessuno ? "su preventivo" : prezzoO(s.giornata), MEZZA: prezzoO(s.mezza), ORA: prezzoO(s.ora)};
-  })})).filter(f => f.SERV.length);
-  const kit = l.kit.filter(k => k.attivo).map(k => ({NOME: k.nome, DESCRIZIONE: k.descrizione || "", GIORNATA: prezzoO(k.prezzo), MEZZA: prezzoO(k.prezzoMezza)}));
-  const cat = l.categorie.map(c => ({NOME: c, ART: l.articoli.filter(a => a.attivo && a.noleggiabile && a.cat === c)
-    .map(a => ({NOME: a.nome, PREZZO: a.noleggio > 0 ? eur(a.noleggio) : "incluso"}))})).filter(c => c.ART.length);
-  return {DATA_LISTINO: dataLunga(dal), SERVIZI: completo, NOLEGGIO: true, FASE: fasi, KIT: kit, CAT: cat};
-}
-
-function datiInventario(l){
-  const cat = l.categorie.map(c => {
-    const art = l.articoli.filter(a => a.attivo && a.cat === c);
-    return {NOME: c, CONTEGGIO: String(art.reduce((s, a) => s + a.q, 0)), ART: art.map(a => ({QTA: String(a.q), NOME: a.nome}))};
-  }).filter(c => c.ART.length);
-  return {DATA: dataLunga(oggi()), CAT: cat, N_ARTICOLI: String(cat.reduce((s, c) => s + Number(c.CONTEGGIO), 0))};
-}
-
 /* ---------- Eventi ---------- */
 export function click(act, el){
   if (act === "lista-nuova"){ nuovaLista(); return true; }
-  if (act === "scarica-listino"){ scaricaListino($("#dlKind").value); return true; }
   if (act === "lista-trello"){
     const d = trova(el.dataset.codice, "ATT");
     datiVersione(d).then(dati => copia((dati?.trello || []).join("\n")).then(() => toast(`Copiate ${dati.trello.length} righe: in Trello incollale in una checklist`)))

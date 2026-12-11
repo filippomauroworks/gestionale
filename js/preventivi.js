@@ -16,7 +16,7 @@ import { gestisciErrore, CollegamentoMancante } from "./errori.js";
 import { opzione, interruttore, selezione, barraPassi, avanzamento, campoDate, azioneDate, erroreDate, METODI, fraseFattura, erroreGiorni } from "./procedura.js";
 import { registraApritore, avvisoModifica, ultimaVersione } from "./riapertura.js";
 import { articoloManuale, elencoManuali, nuovoManuale, togliManuale, copiaManuali, erroreManuali, campoNome, campoPrezzo, tastoTogli, tastoAggiungi } from "./manuali.js";
-import { numero, centesimi, eur, eurSegno, cifraCampo, qta, totali, fiscozen, oggi, dataLunga, dataBreve, elencoDate, normalizzaDate, giorniDate } from "./calcoli.js";
+import { numero, centesimi, eur, eurSegno, cifraCampo, qta, totali, fiscozen, oggi, dataLunga, dataBreve, elencoDate, normalizzaDate, giorniDate, prezzoFasce, testoFasce } from "./calcoli.js";
 
 /* ---------- Bozza ---------- */
 const BKEY = "fm-bozza-preventivo-v1";
@@ -61,11 +61,15 @@ const magg = () => Number(stato.impostazioni.maggiorazione) || 0;
 const giorniDefault = () => giorniDate(b.date).length || 1;
 
 /* ---------- Unità ---------- */
-const UNITA = ["Giornata", "Mezza giornata", "Ora", "Forfait", "Fisso"];
+const UNITA = ["Giornata", "Mezza giornata", "Ora", "Forfait", "Fisso", "A fasce"];
+const FASCE = "A fasce";   // solo per i servizi con righe nella scheda "Fasce di prezzo"
 const PREZZO_UNITA = {"Giornata": "giornata", "Mezza giornata": "mezza", "Ora": "ora", "Fisso": "fisso"};
 const PAROLE = {"Giornata": ["giornata", "giornate"], "Mezza giornata": ["mezza giornata", "mezze giornate"], "Ora": ["ora", "ore"]};
-// Fisso solo se il prezzo fisso ha un valore (anche 0).
-const unitaPossibili = s => UNITA.filter(u => u !== "Fisso" || (s && s.fisso !== null));
+// Fisso solo se il prezzo fisso ha un valore (anche 0); A fasce solo se il servizio ha le fasce.
+const unitaPossibili = s => UNITA.filter(u => (u !== "Fisso" || (s && s.fisso !== null)) && (u !== FASCE || s?.fasce));
+const fasceVoce = (id, v) => v.libera ? null : servizio(id)?.fasce || null;
+// Unità (es. foto) e prezzo dalla fascia; v.cifraFasce, se scritta, prende il posto del calcolato.
+const calcoloFasce = (id, v) => prezzoFasce(fasceVoce(id, v), numero(v.qta));
 const prezzoListino = (s, u) => s && PREZZO_UNITA[u] ? s[PREZZO_UNITA[u]] : null;
 /* Giornate con una mezza (1,5 · 2,5…): le intere a prezzo di giornata, la mezza a prezzo di mezza giornata.
    Restituisce {intere} se la quantità finisce in ,5, altrimenti null. */
@@ -79,8 +83,9 @@ function nuovaVoce(id){
   const s = servizio(id);
   let u = UNITA.includes(s.unita) ? s.unita : "Giornata";
   if (u === "Fisso" && s.fisso === null) u = "Forfait";
+  if (s.fasce) u = FASCE;
   const p = prezzoListino(s, u), aGiornata = (u === "Giornata" || u === "Mezza giornata") && faseDi(s.cat) === "prod";
-  return {on: true, unita: u, qta: aGiornata ? String(giorniDefault()) : "1", ris: "1", prezzo: p !== null ? cifraCampo(p) : "", importo: "",
+  return {on: true, unita: u, qta: u === FASCE ? "" : aGiornata ? String(giorniDefault()) : "1", ris: "1", cifraFasce: "", prezzo: p !== null ? cifraCampo(p) : "", importo: "",
     prezzoMezza: s.mezza !== null ? cifraCampo(s.mezza) : "",
     nota: s.nota && !s.notaObbligatoria ? s.nota : "", modo: "tot", stima: "", fatt: "cliente", esterna: s.esterna, costo: "", cifra: ""};
 }
@@ -99,6 +104,11 @@ const unito = t => t.replace(/ /g, "\u00a0");
 const importoVoce = v => v?.on && v.modo === "tot" && v.barrato ? (centesimi(v.nuovoImporto) || 0) : importoPieno(v);
 function importoPieno(v){
   if (!v?.on || v.modo !== "tot") return 0;
+  if (v.unita === FASCE && !v.esterna){
+    if (centesimi(v.cifraFasce) > 0) return centesimi(v.cifraFasce);
+    const id = Object.keys(b.voci).find(k => b.voci[k] === v);
+    return calcoloFasce(id, v)?.importo || 0;
+  }
   if (v.esterna) return centesimi(v.cifra) > 0 ? centesimi(v.cifra) : esternaCalcolata(v);
   if (v.unita === "Forfait") return centesimi(v.importo) || 0;
   const q = numero(v.qta) || 0, r = v.unita === "Fisso" ? 1 : (numero(v.ris) || 0), m = conMezza(v);
@@ -159,6 +169,7 @@ function quantitaTesto(v, dettagliato){
   if (v.unita === "Forfait" || v.esterna) return dettagliato ? "forfait" : "";
   const q = numero(v.qta) || 0;
   if (v.unita === "Fisso") return "× " + qta(q);
+  if (v.unita === FASCE) return `${qta(q)} ${fasceDiVoce(v)?.unita || ""}`.trim();
   const r = numero(v.ris) || 1, P = PAROLE[v.unita], m = conMezza(v);
   const base = m ? (m.intere ? `${m.intere} ${m.intere === 1 ? "giornata" : "giornate"} e 1 mezza giornata` : "1 mezza giornata") : `${qta(q)} ${P[q === 1 ? 0 : 1]}`;
   return base + (r > 1 ? (dettagliato ? ` × ${qta(r)}` : `, ${qta(r)} persone`) : "");
@@ -319,7 +330,16 @@ function listinoTesto(s){
   if (s.mezza !== null) p.push(`${eur(s.mezza)}/mezza`);
   if (s.ora !== null) p.push(`${eur(s.ora)}/ora`);
   if (s.fisso !== null) p.push(`${eur(s.fisso)} fisso`);
+  if (s.fasce) p.push("a fasce");
   return p.length ? p.join(" · ") : "a forfait";
+}
+const fasceDiVoce = v => fasceVoce(Object.keys(b.voci).find(k => b.voci[k] === v), v);
+function calcTesto(id, v){
+  if (v.esterna) return esternaTesto(v);
+  const f = fasceVoce(id, v), c = calcoloFasce(id, v);
+  if (!(numero(v.qta) >= 1)) return `Fasce: ${testoFasce(f).join(" · ")}`;
+  if (!c) return `<span class="bad">Nessuna fascia per ${qta(numero(v.qta))} ${f.unita}</span>`;
+  return `Dalla fascia: ${eur(c.importo)}${c.extra && c.riga.oltre ? ` (${eur(c.riga.prezzo)} + ${eur(c.riga.oltre)} × ${c.extra})` : ""}`;
 }
 function esternaTesto(v){
   if (!(centesimi(v.costo) > 0)) return `+${qta(magg())}% = –`;
@@ -328,6 +348,11 @@ function esternaTesto(v){
 }
 // Prezzo nella colonna del preventivo: con una mezza giornata, "300,00 € / 180,00 €" (giornata / mezza).
 function prezzoTesto(v){
+  if (v.unita === FASCE){
+    // Oltre l'ultima fascia il prezzo si scrive per esteso: "250,00 € + 0,75 € × 50".
+    const c = centesimi(v.cifraFasce) > 0 ? null : prezzoFasce(fasceDiVoce(v), numero(v.qta));
+    return c?.extra && c.riga.oltre ? `${eur(c.riga.prezzo)} + ${eur(c.riga.oltre)} × ${c.extra}` : "a fasce";
+  }
   const m = conMezza(v), g = eur(centesimi(v.prezzo) || 0);
   if (!m) return g;
   const mz = eur(centesimi(v.prezzoMezza) || 0);
@@ -357,6 +382,11 @@ function voceHTML(id, s, v){
   else {
     corpo = `<label class="w-u"><span>Unità</span>${selezione(`data-qv="${esc(id)}" data-k="unita"`, unitaPossibili(s).map(u => [u, u]), v.unita)}</label>`;
     if (v.modo === "cons") corpo += campo("stima", "Stima, facoltativa (€)", "w-s", `placeholder="0,00"`);
+    else if (v.modo === "tot" && v.unita === FASCE){
+      const f = fasceVoce(id, v);
+      corpo += campo("qta", `Numero di ${f?.unita || "unità"}`, "w-n") + `<div class="calc" data-calc="${esc(id)}">${calcTesto(id, v)}</div>`
+        + campo("cifraFasce", "Prezzo a mano (€)", "w-s", `placeholder="dalla fascia"`);
+    }
     else if (v.modo === "tot") corpo += v.unita === "Forfait" ? campo("importo", "Importo (€)", "w-p", `placeholder="0,00"`)
       : campo("qta", "Quantità", "w-n") + (v.unita === "Fisso" ? "" : campo("ris", "Risorse", "w-n")) + campo("prezzo", v.unita === "Giornata" ? "Prezzo giornata (€)" : "Prezzo (€)", "w-p")
         + (conMezza(v) ? campo("prezzoMezza", "Prezzo mezza (€)", "w-p", `placeholder="0,00"`) : "");
@@ -632,6 +662,12 @@ function valida(id){
       if (v.modo === "tot" && v.esterna){ if (!(centesimi(v.costo) > 0) && !(centesimi(v.cifra) > 0)) return `${nome}: scrivi il costo IVA inclusa.`; }
       else if (v.modo === "tot"){
         if (v.unita === "Forfait"){ if (!(centesimi(v.importo) > 0)) return `${nome}: scrivi l’importo, oppure scegli Inclusa o A consuntivo.`; }
+        else if (v.unita === FASCE){
+          const f = fasceVoce(vid, v), n = numero(v.qta);
+          if (!f) return `${nome}: il servizio non ha più le fasce nel foglio, scegli un’altra unità.`;
+          if (!(Number.isInteger(n) && n >= 1)) return `${nome}: scrivi il numero di ${f.unita}.`;
+          if (!(centesimi(v.cifraFasce) > 0) && !calcoloFasce(vid, v)) return `${nome}: nessuna fascia per ${n} ${f.unita}; scrivi il prezzo a mano.`;
+        }
         else if (!(numero(v.qta) > 0) || !(centesimi(v.prezzo) >= 0 && v.prezzo !== "") || (v.unita !== "Fisso" && !(numero(v.ris) >= 1)))
           return `${nome}: compila ${v.unita === "Fisso" ? "quantità e prezzo" : "quantità, risorse e prezzo"}.`;
         else if (v.unita === "Giornata" && !Number.isInteger(numero(v.qta) * 2)) return `${nome}: a giornata la quantità è intera o con una mezza (es. 1,5 o 2,5).`;
@@ -682,7 +718,7 @@ function valida(id){
 /* ---------- Aggiornamenti dal vivo ---------- */
 function dalVivo(){
   document.querySelectorAll("[data-imp]").forEach(el => { const v = b.voci[el.dataset.imp]; if (v) el.innerHTML = importoTesto(v); });
-  document.querySelectorAll("[data-calc]").forEach(el => { const v = b.voci[el.dataset.calc]; if (v) el.innerHTML = esternaTesto(v); });
+  document.querySelectorAll("[data-calc]").forEach(el => { const v = b.voci[el.dataset.calc]; if (v) el.innerHTML = calcTesto(el.dataset.calc, v); });
   document.querySelectorAll("[data-ncalc]").forEach(el => { const n = b.noleggi[+el.dataset.ncalc]; if (n) el.innerHTML = noleggioTesto(n); });
   document.querySelectorAll("[data-nimp]").forEach(el => { const n = b.noleggi[+el.dataset.nimp]; if (n) el.textContent = importoNoleggioTesto(n); });
   const tc = $("#titCount");
@@ -719,7 +755,7 @@ function campo(el){
       if (k === "unita"){
         v.unita = el.value;
         const s = v.libera ? null : servizio(id);
-        if (s){ const p = prezzoListino(s, v.unita); v.prezzo = p !== null ? cifraCampo(p) : ""; if ((v.unita === "Giornata" || v.unita === "Mezza giornata") && faseDi(s.cat) === "prod") v.qta = String(giorniDefault()); }
+        if (s){ const p = prezzoListino(s, v.unita); v.prezzo = p !== null ? cifraCampo(p) : ""; if (v.unita === FASCE) v.qta = ""; if ((v.unita === "Giornata" || v.unita === "Mezza giornata") && faseDi(s.cat) === "prod") v.qta = String(giorniDefault()); }
         rr = true; fuoco = sel;
       } else if (k === "esterna"){ v.esterna = el.checked; rr = true; fuoco = sel; }
       else if (k === "barrato"){ v.barrato = el.checked; rr = true; fuoco = sel; }
