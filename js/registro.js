@@ -21,6 +21,22 @@ export const documenti = tipo => (stato.registro?.documenti || []).filter(d => !
 export const trova = (codice, tipo) => documenti(tipo).find(d => d.codice === codice);
 export const ultima = d => d.versioni[d.versioni.length - 1];
 
+/* Documenti abbinati: preventivo, lista ATT e contratto con lo stesso codice. Un contratto nato da zero
+   ha un codice suo; si collega a posteriori a un preventivo con "Collega preventivo" (16 dicembre 2026),
+   che scrive nel registro prv: codice del preventivo. Da lì vale come se avesse quel codice. */
+const base = d => d.tipo === "CTR" && d.prv ? d.prv : d.codice;
+export function abbinato(d, tipo){
+  if (tipo === d.tipo) return null;
+  return documenti(tipo).find(x => base(x) === base(d)) || null;
+}
+export async function collegaPreventivo(codiceCtr, codicePrv){
+  await rileggi();
+  const d = trova(codiceCtr, "CTR");
+  if (!d) return;
+  if (codicePrv) d.prv = codicePrv; else delete d.prv;
+  await salva();
+}
+
 // Numerazione unica per anno e per tutti i tipi: 2026-001, 2026-002…
 export async function prossimoCodice(){
   await rileggi();

@@ -418,3 +418,9 @@ textarea.inp{min-height:88px;resize:vertical;max-width:600px;line-height:1.45}
 .lst .man-add{padding:4px 4px 4px 28px}
 .lst-altra{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--rule);max-width:760px;font-size:14px}
 .lst .lst-altra{padding:12px 0}
+/* Collega un contratto a un preventivo: elenco dei preventivi del cliente */
+.ctr-scelte{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto;margin:8px 0}
+.btn.ctr-scelta{display:flex;gap:12px;align-items:center;justify-content:flex-start;text-align:left;width:100%;padding:10px 12px;height:auto}
+.btn.ctr-scelta > span:last-child{display:flex;flex-direction:column;gap:2px}
+.btn.ctr-scelta small{font-size:13px;font-weight:400}
+.btn.ctr-scelta:disabled{opacity:.55;cursor:default}

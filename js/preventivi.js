@@ -6,7 +6,7 @@
 import { $, esc, store, toast, modal, closeModal } from "./util.js";
 import { stato } from "./dati.js";
 import { clienti, listino, righeCliente } from "./anagrafiche.js";
-import { prossimoCodice, prossimaVersione, registra, documenti, trova, datiVersione, rileggi } from "./registro.js";
+import { prossimoCodice, prossimaVersione, registra, documenti, trova, datiVersione, rileggi, abbinato } from "./registro.js";
 import { cartellaCliente, generaDocumento } from "./genera.js";
 import { aggiornaJSON } from "./drive.js";
 import { allineaInFondo, staccaUltimaNota, barraTesto } from "./impagina.js";
@@ -252,10 +252,11 @@ export function vistaSezione(){
     <div id="docs">${docs.length ? docs.map(d => rigaDocumento(d, {extra: extraRiga(d)})).join("") : `<p class="empty">Nessun preventivo. Inizia da “Nuovo preventivo”.</p>`}</div>
   </div>`;
 }
+// "Crea contratto" non c'è se al preventivo è già collegato a posteriori un contratto con un altro codice.
 function extraRiga(d){
   const st = d.stato || "Bozza", u = d.versioni[d.versioni.length - 1];
   return `<select class="inp stato" data-stato="${esc(d.codice)}" aria-label="Stato del preventivo">${STATI.map(s => `<option ${s === st ? "selected" : ""}>${s}</option>`).join("")}</select>
-    ${st === "Accettato" ? `<button class="btn small" data-action="prv-contratto" data-codice="${esc(d.codice)}">Crea contratto</button>` : ""}`;
+    ${st === "Accettato" && !(abbinato(d, "CTR")?.prv) ? `<button class="btn small" data-action="prv-contratto" data-codice="${esc(d.codice)}">Crea contratto</button>` : ""}`;
 }
 
 export function cardBozza(){

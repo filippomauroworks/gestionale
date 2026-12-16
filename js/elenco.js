@@ -2,7 +2,7 @@
 
 import { esc } from "./util.js";
 import { api } from "./google.js";
-import { ultima, documenti } from "./registro.js";
+import { ultima, abbinato } from "./registro.js";
 import { dataBreve } from "./calcoli.js";
 
 const pad2 = n => String(n).padStart(2, "0");
@@ -18,16 +18,22 @@ export const linkDoc = id => `https://docs.google.com/document/d/${encodeURIComp
 /* Una riga dell'elenco. extra: HTML di tasti in più (es. Trello). conSezione: per la Home. */
 export function rigaDocumento(d, {extra = "", conSezione = false} = {}){
   const u = ultima(d), cliente = d.cliente?.nome || "Lavoro personale";
-  // Preventivo, lista ATT e contratto con lo stesso codice: un tasto porta da ognuno agli altri.
-  const abbinato = MODIFICABILI.includes(d.tipo) ? ABBINATI.filter(([t]) => t !== d.tipo && documenti(t).some(x => x.codice === d.codice))
-    .map(([t, sezione, etichetta, cosa]) => `<button class="btn small" data-action="vai-doc" data-sezione="${sezione}" data-codice="${esc(d.codice)}" title="Apri ${cosa} ${esc(d.codice)}">${etichetta}</button>`).join("") : "";
+  // Preventivo, lista ATT e contratto abbinati (stesso codice, o contratto collegato a posteriori): un tasto
+  // porta da ognuno agli altri. Un contratto senza preventivo ha "Collega preventivo".
+  let abbinati = "";
+  if (MODIFICABILI.includes(d.tipo)){
+    abbinati = ABBINATI.map(([t, sezione, etichetta, cosa]) => { const x = abbinato(d, t); return x
+      ? `<button class="btn small" data-action="vai-doc" data-sezione="${sezione}" data-codice="${esc(x.codice)}" title="Apri ${cosa} ${esc(x.codice)}">${etichetta}</button>` : ""; }).join("");
+    if (d.tipo === "CTR" && !abbinato(d, "PRV")) abbinati += `<button class="btn small" data-action="ctr-collega" data-codice="${esc(d.codice)}">Collega preventivo</button>`;
+    if (d.tipo === "CTR" && d.prv) abbinati += `<button class="btn small" data-action="ctr-scollega" data-codice="${esc(d.codice)}" title="Togli il collegamento al preventivo ${esc(d.prv)}">Scollega</button>`;
+  }
   return `<div class="doc" data-search="${esc((d.codice + " " + d.titolo + " " + cliente).toLowerCase())}">
     <div class="doc-row">
       <div class="c-main"><span class="code">${esc(d.codice)}</span><div><div class="doc-title">${esc(d.titolo)}</div><div class="doc-client">${esc(cliente)}${conSezione ? ", " + SING[d.tipo] : ""}</div></div></div>
       <div class="c-date">${dataBreve(u.data)}</div>
       <span class="vbadge" title="Versione">V${pad2(u.v)}</span>
       <div class="c-act">
-        ${abbinato}${extra}
+        ${abbinati}${extra}
         ${MODIFICABILI.includes(d.tipo) ? `<button class="btn small" data-action="modifica" data-codice="${esc(d.codice)}" data-tipo="${d.tipo}" data-v="${u.v}">Modifica</button>` : ""}
         <a class="btn small" href="${linkDoc(u.doc)}" target="_blank" rel="noopener">Doc</a>
         <button class="btn small" data-action="scarica-pdf" data-id="${esc(u.pdf)}" data-nome="${esc(u.nome)}">PDF</button>

@@ -6,7 +6,7 @@
 import { $, esc, store, toast, modal, closeModal } from "./util.js";
 import { stato } from "./dati.js";
 import { clienti, listino, righeCliente } from "./anagrafiche.js";
-import { prossimoCodice, prossimaVersione, registra, documenti, trova, datiVersione } from "./registro.js";
+import { prossimoCodice, prossimaVersione, registra, documenti, trova, datiVersione, abbinato, collegaPreventivo, ultima } from "./registro.js";
 import { cartellaCliente, generaDocumento } from "./genera.js";
 import { nomeFile, nomeCartellaCliente } from "./nomi.js";
 import { rigaDocumento, linkDoc } from "./elenco.js";
@@ -552,8 +552,41 @@ async function genera(){
 }
 
 /* ---------- Eventi ---------- */
+/* Collegamento a posteriori di un contratto a un preventivo: si propongono i preventivi dello stesso
+   cliente (per ID del foglio Clienti), i più recenti prima. Quelli che hanno già un contratto si vedono,
+   con il codice del contratto, ma non si scelgono. */
+function scegliPreventivo(codice){
+  const c = trova(codice, "CTR");
+  if (!c) return;
+  const prv = documenti("PRV").filter(p => c.cliente?.id && p.cliente?.id === c.cliente.id).sort((x, y) => y.codice.localeCompare(x.codice));
+  const voce = p => { const altro = abbinato(p, "CTR");
+    return `<button class="btn ctr-scelta" data-action="ctr-collega-scegli" data-ctr="${esc(codice)}" data-prv="${esc(p.codice)}" ${altro ? "disabled" : ""}>
+      <span class="code">${esc(p.codice)}</span><span><strong>${esc(p.titolo)}</strong><small class="muted">${dataBreve(ultima(p).data)}${p.stato ? " · " + esc(p.stato) : ""}${altro ? " · già collegato al contratto " + esc(altro.codice) : ""}</small></span></button>`; };
+  modal("Collega a un preventivo",
+    `<p>Contratto ${esc(codice)}, ${esc(c.titolo)}${c.cliente ? " per " + esc(c.cliente.nome) : ""}.</p>${
+      prv.length ? `<p class="muted">Preventivi dello stesso cliente:</p><div class="ctr-scelte">${prv.map(voce).join("")}</div>`
+      : `<p class="muted">${c.cliente ? "Nessun preventivo in archivio per questo cliente." : "Il contratto non ha un cliente del foglio Clienti: non posso cercare i suoi preventivi."}</p>`}`,
+    [{label: "Annulla"}]);
+}
+async function collega(ctr, prv){
+  closeModal();
+  try {
+    await collegaPreventivo(ctr, prv);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    toast(prv ? `Contratto ${ctr} collegato al preventivo ${prv}.` : `Contratto ${ctr} scollegato dal preventivo.`);
+  } catch(e){ gestisciErrore(e, () => collega(ctr, prv)); }
+}
+
 export function click(act, el){
   if (act === "ctr-nuovo"){ nuovoContratto(); return true; }
+  if (act === "ctr-collega"){ scegliPreventivo(el.dataset.codice); return true; }
+  if (act === "ctr-collega-scegli"){ collega(el.dataset.ctr, el.dataset.prv); return true; }
+  if (act === "ctr-scollega"){
+    const d = trova(el.dataset.codice, "CTR");
+    modal("Scollegare il preventivo?", `<p>Il contratto ${esc(el.dataset.codice)} non sarà più collegato al preventivo ${esc(d?.prv || "")}. I documenti non cambiano.</p>`,
+      [{label: "Annulla"}, {label: "Scollega", primary: true, fn: () => collega(el.dataset.codice, null)}]);
+    return true;
+  }
   if (act === "prv-contratto"){ daPreventivo(el.dataset.codice); return true; }
   if (act.startsWith("dt-") && el.dataset.dt === "c" && b){ const f = azioneDate(act, el, b.date); salva(); ridisegna(f); return true; }
   if (!act.startsWith("c-") || !b) return false;
