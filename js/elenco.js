@@ -11,15 +11,16 @@ const SING = {ATT: "lista attrezzatura", PRV: "preventivo", CTR: "contratto", CD
 // Le copie di cortesia non si modificano: si carica il PDF corretto con "Nuova versione".
 const MODIFICABILI = ["ATT", "PRV", "CTR"];
 
+const ABBINATI = [["PRV", "preventivi", "Preventivo", "il preventivo"], ["ATT", "attrezzatura", "Lista ATT", "la lista attrezzatura"], ["CTR", "contratti", "Contratto", "il contratto"]];
+
 export const linkDoc = id => `https://docs.google.com/document/d/${encodeURIComponent(id)}/edit`;
 
 /* Una riga dell'elenco. extra: HTML di tasti in più (es. Trello). conSezione: per la Home. */
 export function rigaDocumento(d, {extra = "", conSezione = false} = {}){
   const u = ultima(d), cliente = d.cliente?.nome || "Lavoro personale";
-  // Preventivo e lista ATT con lo stesso codice: un tasto porta dall'uno all'altra.
-  const altro = {PRV: ["ATT", "attrezzatura", "Lista ATT"], ATT: ["PRV", "preventivi", "Preventivo"]}[d.tipo];
-  const abbinato = altro && documenti(altro[0]).some(x => x.codice === d.codice)
-    ? `<button class="btn small" data-action="vai-doc" data-sezione="${altro[1]}" data-codice="${esc(d.codice)}" title="Apri ${altro[0] === "ATT" ? "la lista attrezzatura" : "il preventivo"} ${esc(d.codice)}">${altro[2]}</button>` : "";
+  // Preventivo, lista ATT e contratto con lo stesso codice: un tasto porta da ognuno agli altri.
+  const abbinato = MODIFICABILI.includes(d.tipo) ? ABBINATI.filter(([t]) => t !== d.tipo && documenti(t).some(x => x.codice === d.codice))
+    .map(([t, sezione, etichetta, cosa]) => `<button class="btn small" data-action="vai-doc" data-sezione="${sezione}" data-codice="${esc(d.codice)}" title="Apri ${cosa} ${esc(d.codice)}">${etichetta}</button>`).join("") : "";
   return `<div class="doc" data-search="${esc((d.codice + " " + d.titolo + " " + cliente).toLowerCase())}">
     <div class="doc-row">
       <div class="c-main"><span class="code">${esc(d.codice)}</span><div><div class="doc-title">${esc(d.titolo)}</div><div class="doc-client">${esc(cliente)}${conSezione ? ", " + SING[d.tipo] : ""}</div></div></div>

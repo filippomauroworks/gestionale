@@ -299,7 +299,7 @@ function route(){
     TUTTI_COLLEGAMENTI.filter(c => stato.impostazioni.file[c.k] && !verifiche[c.k]).forEach(verifica);
   }
   window.scrollTo(0,0);
-  if (daCercare && (h === "attrezzatura" || h === "preventivi")){
+  if (daCercare && ["attrezzatura", "preventivi", "contratti"].includes(h)){
     const q = $("[data-filter]");
     if (q){ q.value = daCercare; filtra(daCercare); }
     daCercare = "";
@@ -321,7 +321,7 @@ document.addEventListener("click", e => {
     return;
   }
   if (act === "chiudi-collegamenti"){ store.set("fm-avviso-collegamenti", collegati()); route(); return; }
-  // Dal preventivo alla sua lista ATT e viceversa: si apre la sezione con il codice già cercato.
+  // Tra preventivo, lista ATT e contratto con lo stesso codice: si apre la sezione con il codice già cercato.
   if (act === "vai-doc"){ daCercare = a.dataset.codice; if (location.hash === "#" + a.dataset.sezione) route(); else location.hash = a.dataset.sezione; return; }
   if (liste.click(act, a) || preventivi.click(act, a) || contratti.click(act, a) || cortesia.click(act, a) || link.click(act, a) || archivio.click(act, a) || listini.click(act, a)) return;
   if (act === "modifica"){ e.preventDefault(); const d = trova(a.dataset.codice, a.dataset.tipo); if (d) apriModifica(d, +a.dataset.v); }
