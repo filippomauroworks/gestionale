@@ -50,7 +50,7 @@ $("#topLink").dataset.nav = "link";
 $("#topSet").dataset.nav = "impostazioni";
 
 /* ---------- Tema ---------- */
-/* Il tasto sole/luna (barra laterale e, sul telefono, in alto) mostra il tema in uso e passa all'altro.
+/* Il tasto sole/luna (barra laterale e, sul telefono, in alto) mostra il tema a cui si passa.
    Con "Automatico" il tema segue il sistema; toccando il tasto si sceglie chiaro o scuro, che restano
    salvati come in Impostazioni (dove si torna ad Automatico). */
 const scuroDiSistema = matchMedia("(prefers-color-scheme: dark)");
@@ -59,9 +59,10 @@ function applyTheme(){
   const t = stato.impostazioni?.tema || store.get("fm-tema", "auto");
   if (t === "auto") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", t);
+  // Il tasto mostra il tema a cui si passa (16 dicembre 2026): in chiaro la luna e "Modalità scura", e viceversa.
   const scuro = temaInUso() === "dark", dopo = scuro ? "Passa alla modalità chiara" : "Passa alla modalità scura";
   for (const b of document.querySelectorAll("[data-action='tema']")){
-    b.innerHTML = icon(scuro ? "scuro" : "chiaro") + (b.id === "sideTema" ? (scuro ? "Modalità scura" : "Modalità chiara") : "");
+    b.innerHTML = icon(scuro ? "chiaro" : "scuro") + (b.id === "sideTema" ? (scuro ? "Modalità chiara" : "Modalità scura") : "");
     b.title = dopo; b.setAttribute("aria-label", dopo);
   }
 }
