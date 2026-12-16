@@ -4,7 +4,7 @@
    chiedendo al server se il file è cambiato, e la copia si rinnova; offline si usa la copia.
    Le richieste verso Google (API, accesso, font) e i CDN non passano di qui. */
 
-const CACHE = "gestionale-v10";
+const CACHE = "gestionale-v11";
 const FILE = [
   "./", "index.html", "privacy.html", "config.js", "manifest.webmanifest", "css/app.css",
   "js/app.js", "js/util.js", "js/google.js", "js/drive.js", "js/dati.js", "js/fogli.js", "js/motore.js", "js/genera.js",

@@ -177,7 +177,7 @@ Modalità di pagamento e note stanno nel **piè di pagina** (tabella a tre colon
 
 ## LPS — Listino stand-up
 
-Dalle schede facoltative "Stand-up" e "Stand-up extra" del foglio Listino prezzi. I prezzi sono finali (rivalsa e bollo compresi): l'app non calcola niente. Stesso formato del LIS (`1.000,00 €`); un prezzo mancante lascia la cella vuota.
+Dalla scheda facoltativa "Stand-up" del foglio Listino prezzi (colonna Tipo: Configurazione o Extra). I prezzi sono finali (rivalsa e bollo compresi): l'app non calcola niente. Stesso formato del LIS (`1.000,00 €`); un prezzo mancante lascia la cella vuota.
 
 | Segnaposto | Contenuto |
 |---|---|
@@ -185,7 +185,7 @@ Dalle schede facoltative "Stand-up" e "Stand-up extra" del foglio Listino prezzi
 | `{{#STANDUP}}` | Tutta la sezione: sparisce se non c'è nessuna configurazione spuntata |
 | `{{SU.NOME}}`, `{{SU.DESCRIZIONE}}` | Configurazione (riga ripetuta; le due righe d'intestazione sopra restano una volta sola) |
 | `{{SU.MEZZA_RIPRESE}}`, `{{SU.MEZZA_MONTAGGIO}}`, `{{SU.GIORNATA_RIPRESE}}`, `{{SU.GIORNATA_MONTAGGIO}}` | 1 turno e 2 turni, solo riprese o con montaggio |
-| `{{SUX.NOME}}`, `{{SUX.DESCRIZIONE}}`, `{{SUX.PREZZO}}` | Extra (riga ripetuta). Il prezzo è il testo della colonna Prezzo com'è scritto (`180 € · 300 €`, `40 € cad.`); un numero diventa `40,00 €`; vuoto = cella vuota, si quota a forfait |
+| `{{SUX.NOME}}`, `{{SUX.DESCRIZIONE}}`, `{{SUX.PREZZO}}` | Extra (riga ripetuta). Il prezzo è il testo della colonna Prezzo extra com'è scritto (`180 € · 300 €`, `40 € cad.`); un numero diventa `40,00 €`; vuoto = cella vuota, si quota a forfait |
 
 ## INV — Lista attrezzatura completa
 

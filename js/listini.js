@@ -220,7 +220,7 @@ function disegna(view = $("#view")){
     <div class="page-head"><div><h1>Scarica un listino</h1><p>${P.tipo === "inventario" ? "Lista di oggi, senza prezzi." : dal ? "Listino valido dal " + dataLunga(dal) + "." : "Data del listino da impostare in Impostazioni."}</p></div></div>
     <div class="lst-tipi">${TIPI.map(t => opzione("data-ltipo", "tipo", t.k, P.tipo, t.titolo, t.nota)).join("")}</div>
     <p class="muted lst-nota">Le spunte e l’ordine partono dal foglio${P.tipo === "completo" || P.tipo === "servizi" ? " (servizi con Nel listino = Sì)" : P.tipo === "utilizzo" ? " (articoli con un prezzo di lavoro)" : ""}. Trascina ⠿ per cambiare l’ordine dentro una categoria. Quello che cambi resta salvato. <button class="btn small" data-action="lst-ripristina">Torna al foglio</button></p>
-    ${corpo || `<p class="empty">${P.tipo === "standup" ? "Nel foglio Listino prezzi mancano le schede “Stand-up” e “Stand-up extra”, oppure sono vuote." : "Nessuna voce nel foglio per questo listino."}</p>`}
+    ${corpo || `<p class="empty">${P.tipo === "standup" ? "Nel foglio Listino prezzi manca la scheda “Stand-up”, oppure è vuota." : "Nessuna voce nel foglio per questo listino."}</p>`}
     ${listaManuali(P.tipo) ? `<div class="man-add lst-altra"><button class="btn small" data-action="lst-manadd" data-cat="">Aggiungi a mano in un’altra categoria</button><span class="muted">Le voci aggiunte a mano restano nei dati dell’app, non nel foglio.</span></div>` : ""}
     <p class="err" id="lstErr" role="alert"></p>
     <div class="wiz-foot lst-foot"><span class="muted" id="lstConto"></span><button class="btn primary" data-action="lst-scarica">Scarica PDF</button></div>

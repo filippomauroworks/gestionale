@@ -134,11 +134,15 @@ export async function listino(){
   }
   // I miei link (scheda facoltativa): profili da copiare nella sezione "I miei link". Link vuoto = da aggiungere.
   const link = (s["I miei link"] || []).map(r => ({nome: testo(r["Servizio"]), url: testo(r["Link"])})).filter(l => l.nome);
-  /* Listino stand-up (schede facoltative "Stand-up" e "Stand-up extra"): prezzi finali a spettacolo, già
-     comprensivi di rivalsa e bollo. Il prezzo degli extra è testo libero ("180 € · 300 €", "40 € cad."). */
-  const standup = (s["Stand-up"] || []).filter(r => testo(r["Nome"])).map(r => ({nome: testo(r["Nome"]), descrizione: testo(r["Descrizione per il cliente"]),
+  /* Listino stand-up (scheda facoltativa "Stand-up"): una riga per configurazione o per extra, distinte dalla
+     colonna Tipo ("Configurazione" o "Extra"). Prezzi finali a spettacolo, già comprensivi di rivalsa e bollo.
+     Le configurazioni usano le quattro colonne di prezzo, gli extra "Prezzo extra", testo libero
+     ("180 € · 300 €", "40 € cad."). */
+  const righeSu = (s["Stand-up"] || []).filter(r => testo(r["Nome"]));
+  const eExtra = r => testo(r["Tipo"]).toLowerCase().startsWith("extra");
+  const standup = righeSu.filter(r => !eExtra(r)).map(r => ({nome: testo(r["Nome"]), descrizione: testo(r["Descrizione per il cliente"]),
     mezzaRiprese: prezzo(r["Mezza riprese"]), mezzaMontaggio: prezzo(r["Mezza con montaggio"]),
     giornataRiprese: prezzo(r["Giornata riprese"]), giornataMontaggio: prezzo(r["Giornata con montaggio"])}));
-  const standupExtra = (s["Stand-up extra"] || []).filter(r => testo(r["Nome"])).map(r => ({nome: testo(r["Nome"]), descrizione: testo(r["Descrizione per il cliente"]), prezzo: r["Prezzo"]}));
+  const standupExtra = righeSu.filter(eExtra).map(r => ({nome: testo(r["Nome"]), descrizione: testo(r["Descrizione per il cliente"]), prezzo: r["Prezzo extra"]}));
   return {categorie, articoli, servizi, categorieServizi: ordinaCategorie(s["Categorie servizi"]), kit, esterni, link, standup, standupExtra};
 }
