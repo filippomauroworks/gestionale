@@ -262,8 +262,9 @@ export function cardBozza(){
   if (!haBozza()) return "";
   const st = passi(), i = Math.max(0, st.indexOf(b.step));
   const nome = b.cli && C ? C.clienti.find(c => c.id === b.cli)?.nome : "";
-  return `<div class="draft-card"><div><strong>Preventivo in sospeso</strong><div class="muted">${b.titolo ? esc(b.titolo) + ", " : nome ? esc(nome) + ", " : ""}passo ${i + 1} di ${st.length}${b.saved ? ", salvato il " + dataBreve(b.saved.slice(0, 10)) : ""}</div></div><a class="btn primary" href="#preventivi-nuovo">Riprendi</a></div>`;
+  return `<div class="draft-card"><div><strong>Preventivo in sospeso</strong><div class="muted">${b.titolo ? esc(b.titolo) + ", " : nome ? esc(nome) + ", " : ""}passo ${i + 1} di ${st.length}${b.saved ? ", salvato il " + dataBreve(b.saved.slice(0, 10)) : ""}</div></div><a class="btn primary" href="#preventivi-nuovo">Riprendi</a><button class="draft-x" data-action="bozza-scarta" data-quale="preventivo" aria-label="Scarta il preventivo in sospeso" title="Scarta">×</button></div>`;
 }
+export function scartaBozza(){ b = BASE(); store.del(BKEY); }
 
 /* Riapre un preventivo salvato: tutti i passi sono già visitati. */
 registraApritore("PRV", (d, v, dati) => {

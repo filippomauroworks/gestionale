@@ -1,5 +1,5 @@
 /* ---------- Listini e inventario ----------
-   Dalla sezione Attrezzatura, "Scarica un listino" apre questa schermata: si sceglie il tipo
+   Sezione Listini prezzi (voce a parte del menu dal 16 dicembre 2026, prima era dentro Attrezzatura): si sceglie il tipo
    (completo, solo servizi, noleggio, attrezzatura con i prezzi di utilizzo, inventario) e, voce per voce,
    cosa includere. Si parte da quello che dice il foglio (Nel listino, Noleggiabile, un prezzo di lavoro);
    le scelte diverse dal foglio restano in impostazioni.json (listini: {tipo: {chiave: true/false}}),
@@ -193,7 +193,7 @@ function imposta(tipo, v, on){
 export async function vistaListini(view){
   view.innerHTML = `<div class="page"><p class="loading">Leggo il foglio Attrezzatura…</p></div>`;
   try { ricarica(); P.L = await listino(); }
-  catch(e){ view.innerHTML = `<div class="page"><a class="wiz-back" href="#attrezzatura">← Attrezzatura</a><h1>Listini</h1><p>${esc(e.message)}</p></div>`; gestisciErrore(e, () => vistaListini(view)); return; }
+  catch(e){ view.innerHTML = `<div class="page"><h1>Listini prezzi</h1><p>${esc(e.message)}</p></div>`; gestisciErrore(e, () => vistaListini(view)); return; }
   if (location.hash !== "#listino") return;
   disegna(view);
 }
@@ -216,8 +216,7 @@ function disegna(view = $("#view")){
     </div>`;
   }).join("");
   view.innerHTML = `<div class="page lst">
-    <a class="wiz-back" href="#attrezzatura">← Attrezzatura</a>
-    <div class="page-head"><div><h1>Scarica un listino</h1><p>${P.tipo === "inventario" ? "Lista di oggi, senza prezzi." : dal ? "Listino valido dal " + dataLunga(dal) + "." : "Data del listino da impostare in Impostazioni."}</p></div></div>
+    <div class="page-head"><div><h1>Listini prezzi</h1><p>${P.tipo === "inventario" ? "Lista di oggi, senza prezzi." : dal ? "Listino valido dal " + dataLunga(dal) + "." : "Data del listino da impostare in Impostazioni."}</p></div></div>
     <div class="lst-tipi">${TIPI.map(t => opzione("data-ltipo", "tipo", t.k, P.tipo, t.titolo, t.nota)).join("")}</div>
     <p class="muted lst-nota">Le spunte e l’ordine partono dal foglio${P.tipo === "completo" || P.tipo === "servizi" ? " (servizi con Nel listino = Sì)" : P.tipo === "utilizzo" ? " (articoli con un prezzo di lavoro)" : ""}. Trascina ⠿ per cambiare l’ordine dentro una categoria. Quello che cambi resta salvato. <button class="btn small" data-action="lst-ripristina">Torna al foglio</button></p>
     ${corpo || `<p class="empty">${P.tipo === "standup" ? "Nel foglio Listino prezzi manca la scheda “Stand-up”, oppure è vuota." : "Nessuna voce nel foglio per questo listino."}</p>`}

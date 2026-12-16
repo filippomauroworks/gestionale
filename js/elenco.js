@@ -2,7 +2,7 @@
 
 import { esc } from "./util.js";
 import { api } from "./google.js";
-import { ultima } from "./registro.js";
+import { ultima, documenti } from "./registro.js";
 import { dataBreve } from "./calcoli.js";
 
 const pad2 = n => String(n).padStart(2, "0");
@@ -16,13 +16,17 @@ export const linkDoc = id => `https://docs.google.com/document/d/${encodeURIComp
 /* Una riga dell'elenco. extra: HTML di tasti in più (es. Trello). conSezione: per la Home. */
 export function rigaDocumento(d, {extra = "", conSezione = false} = {}){
   const u = ultima(d), cliente = d.cliente?.nome || "Lavoro personale";
+  // Preventivo e lista ATT con lo stesso codice: un tasto porta dall'uno all'altra.
+  const altro = {PRV: ["ATT", "attrezzatura", "Lista ATT"], ATT: ["PRV", "preventivi", "Preventivo"]}[d.tipo];
+  const abbinato = altro && documenti(altro[0]).some(x => x.codice === d.codice)
+    ? `<button class="btn small" data-action="vai-doc" data-sezione="${altro[1]}" data-codice="${esc(d.codice)}" title="Apri ${altro[0] === "ATT" ? "la lista attrezzatura" : "il preventivo"} ${esc(d.codice)}">${altro[2]}</button>` : "";
   return `<div class="doc" data-search="${esc((d.codice + " " + d.titolo + " " + cliente).toLowerCase())}">
     <div class="doc-row">
       <div class="c-main"><span class="code">${esc(d.codice)}</span><div><div class="doc-title">${esc(d.titolo)}</div><div class="doc-client">${esc(cliente)}${conSezione ? ", " + SING[d.tipo] : ""}</div></div></div>
       <div class="c-date">${dataBreve(u.data)}</div>
       <span class="vbadge" title="Versione">V${pad2(u.v)}</span>
       <div class="c-act">
-        ${extra}
+        ${abbinato}${extra}
         ${MODIFICABILI.includes(d.tipo) ? `<button class="btn small" data-action="modifica" data-codice="${esc(d.codice)}" data-tipo="${d.tipo}" data-v="${u.v}">Modifica</button>` : ""}
         <a class="btn small" href="${linkDoc(u.doc)}" target="_blank" rel="noopener">Doc</a>
         <button class="btn small" data-action="scarica-pdf" data-id="${esc(u.pdf)}" data-nome="${esc(u.nome)}">PDF</button>

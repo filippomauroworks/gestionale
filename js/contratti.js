@@ -163,8 +163,9 @@ export function vistaSezione(){
 export function cardBozza(){
   if (!haBozza()) return "";
   const i = Math.max(0, passi().indexOf(b.step));
-  return `<div class="draft-card"><div><strong>Contratto in sospeso</strong><div class="muted">${b.titolo ? esc(b.titolo) + ", " : ""}passo ${i + 1} di ${PASSI.length}${b.saved ? ", salvato il " + dataBreve(b.saved.slice(0, 10)) : ""}</div></div><a class="btn primary" href="#contratti-nuovo">Riprendi</a></div>`;
+  return `<div class="draft-card"><div><strong>Contratto in sospeso</strong><div class="muted">${b.titolo ? esc(b.titolo) + ", " : ""}passo ${i + 1} di ${PASSI.length}${b.saved ? ", salvato il " + dataBreve(b.saved.slice(0, 10)) : ""}</div></div><a class="btn primary" href="#contratti-nuovo">Riprendi</a><button class="draft-x" data-action="bozza-scarta" data-quale="contratto" aria-label="Scarta il contratto in sospeso" title="Scarta">×</button></div>`;
 }
+export function scartaBozza(){ b = BASE(); store.del(BKEY); }
 
 const vai = () => { if (location.hash === "#contratti-nuovo") window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = "contratti-nuovo"; };
 export function nuovoContratto(){

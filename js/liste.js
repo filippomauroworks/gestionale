@@ -95,12 +95,9 @@ function righeTrello(){
 /* ---------- Sezione Attrezzatura ---------- */
 export function vistaSezione(){
   const docs = documenti("ATT").slice().sort((x, y) => y.codice.localeCompare(x.codice));
-  const dal = stato.impostazioni.listinoDal;
   return `<div class="page">
-    <div class="page-head"><div><h1>Attrezzatura</h1><p>Liste per i lavori e i noleggi, inventario completo.</p></div>
+    <div class="page-head"><div><h1>Attrezzatura</h1><p>Liste per i lavori e i noleggi. Listini e inventario sono in Listini prezzi.</p></div>
       <div class="actions"><button class="btn" data-action="carica-pdf" data-tipo="ATT">Carica PDF</button><button class="btn primary" data-action="lista-nuova">Nuova lista</button></div></div>
-    <div class="block" style="margin-bottom:28px"><div><h2 style="margin:0">Listini e inventario</h2><div class="muted">${dal ? "Listino valido dal " + dataLunga(dal) : "Data del listino da impostare in Impostazioni"}.</div></div>
-      <div class="actions" style="align-items:center"><a class="btn" href="#listino">Scarica un listino</a></div></div>
     <div class="toolbar"><input class="search" type="search" placeholder="Cerca per cliente, lavoro o codice" data-filter aria-label="Cerca"><span class="muted" style="font-size:14px">${docs.length} ${docs.length === 1 ? "lista" : "liste"}</span></div>
     <div id="docs">${docs.length ? docs.map(d => rigaDocumento(d, {extra: `<button class="btn small" data-action="lista-trello" data-codice="${esc(d.codice)}">Trello</button>`})).join("")
       : `<p class="empty">Nessuna lista. Inizia da “Nuova lista”.</p>`}</div>
@@ -111,8 +108,9 @@ export function vistaSezione(){
 export function cardBozza(){
   if (!haBozza()) return "";
   const st = passi(), i = Math.max(0, st.indexOf(b.step));
-  return `<div class="draft-card"><div><strong>Lista attrezzatura in sospeso</strong><div class="muted">${b.titolo ? esc(b.titolo) + ", " : ""}passo ${i + 1} di ${st.length}${b.saved ? ", salvata il " + dataBreve(b.saved.slice(0, 10)) : ""}</div></div><a class="btn primary" href="#attrezzatura-nuova">Riprendi</a></div>`;
+  return `<div class="draft-card"><div><strong>Lista attrezzatura in sospeso</strong><div class="muted">${b.titolo ? esc(b.titolo) + ", " : ""}passo ${i + 1} di ${st.length}${b.saved ? ", salvata il " + dataBreve(b.saved.slice(0, 10)) : ""}</div></div><a class="btn primary" href="#attrezzatura-nuova">Riprendi</a><button class="draft-x" data-action="bozza-scarta" data-quale="lista" aria-label="Scarta la lista in sospeso" title="Scarta">×</button></div>`;
 }
+export function scartaBozza(){ b = BASE(); store.del(BKEY); }
 
 /* Riapre una lista salvata: tutti i passi sono già visitati. */
 registraApritore("ATT", (d, v, dati) => {

@@ -122,7 +122,9 @@ L'app copia il template nella cartella del cliente, sostituisce i segnaposto (mo
 
 Come nel prototipo.
 
-- **Navigazione**: barra laterale su desktop, barra in basso su mobile. Voci: Home, Attrezzatura, Preventivi, Contratti, Copie di cortesia; I miei link e Impostazioni a parte (sul telefono sono le due icone in alto a destra).
+- **Navigazione**: barra laterale su desktop, barra in basso su mobile. Voci: Home, Attrezzatura, Listini prezzi, Preventivi, Contratti, Copie di cortesia; I miei link e Impostazioni a parte (sul telefono sono icone in alto a destra). Sul telefono la barra in basso non ha Home: ci si torna toccando il logo in alto (16 dicembre 2026).
+- **Preventivo ↔ lista ATT** (16 dicembre 2026): negli elenchi, un preventivo con una lista con lo stesso codice ha il tasto "Lista ATT", e la lista ha "Preventivo"; aprono l'altra sezione con il codice già nella ricerca (`vai-doc` in `js/app.js`, tasto in `rigaDocumento`).
+- **Avvisi in Home chiudibili** (16 dicembre 2026): le card delle bozze in sospeso hanno una X che, dopo una conferma, scarta la bozza (`scartaBozza` in liste, preventivi, contratti); l'avviso "Collegamenti da completare" si chiude e torna solo se cambia il numero dei collegati (`fm-avviso-collegamenti` in localStorage).
 - **Archivio** (`js/archivio.js`): rilegge lo Sheet Archivio a ogni apertura (tasto "Aggiorna"). In cima la tabella degli hard disk: capienza, occupato (somma dei lavori), libero calcolato, libero reale scritto a mano (in `impostazioni.json`, `dischi: {FMF_1: {libero, data}}`, mai nel foglio) e differenza, in rosso dal 2% della capienza. Sotto i lavori in ordine alfabetico, con ricerca e filtri per hard disk, cliente e Aperto; toccando un disco si filtra. Su desktop è nella barra laterale, sul telefono è un'icona in alto accanto a I miei link e Impostazioni.
 - **I miei link** (`js/link.js`): un tasto per profilo, dalla scheda "I miei link" del listino; il tasto copia il link negli appunti, come "Copia per Trello".
 - **Telefoni** (sotto i 760 px): il testo delle schermate non si seleziona (`user-select: none`), perché lo scorrimento con un dito lo selezionava; campi, menu e copia per Trello restano selezionabili.
@@ -137,7 +139,7 @@ Come nel prototipo.
   - validazione che blocca l'avanzamento con un messaggio chiaro;
   - riepilogo finale con cartella e nomi dei file;
   - pannello laterale live (a destra su desktop, a scomparsa dal basso su mobile).
-- **Attrezzatura**, "Scarica un listino" (`js/listini.js`, pagina `#listino`, 11 dicembre 2026): si sceglie il tipo e, voce per voce o per gruppo, cosa includere.
+- **Listini prezzi** (`js/listini.js`, pagina `#listino`, 11 dicembre 2026; voce a parte del menu dal 16 dicembre 2026, prima era "Scarica un listino" dentro Attrezzatura): si sceglie il tipo e, voce per voce o per gruppo, cosa includere.
   - Nella pagina dei servizi solo giornata e mezza giornata: il prezzo orario non va nel listino (11 dicembre 2026; resta nel preventivo). Un servizio senza giornata né mezza è "su preventivo".
   - Tipi: listino completo (servizi e kit, poi noleggio), listino servizi (servizi e kit), listino noleggio, listino attrezzatura (prezzi di utilizzo: Prezzo lavoro giornata e mezza giornata; mezza mancante = trattino, 0 = "incluso"), lista attrezzatura senza prezzi, listino stand-up (template LPS, `ListinoStandup_FilippoMauro_<data listino>`: configurazioni ed extra dalla scheda Stand-up, prezzi finali scritti come nel LIS, mancante = cella vuota).
   - Le spunte partono dal foglio: servizi con Nel listino = Sì, kit attivi, articoli Noleggiabile = Sì (noleggio), articoli con un prezzo di lavoro (utilizzo), tutti (inventario). Le scelte diverse dal foglio stanno in `impostazioni.json` (`listini: {tipo: {"S:PRO-001": false, "A:CAM-002": true, "K:Base": false}}`); "Torna al foglio" le cancella.

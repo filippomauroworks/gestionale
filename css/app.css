@@ -96,6 +96,10 @@ details.versions summary{cursor:pointer;color:var(--muted);font-size:13px;width:
 .tot .sconto,.cnt.sconto{color:var(--accent);font-weight:600}
 .tile-vuota:hover{border-color:var(--rule)}
 .draft-card{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border:1px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:16px 18px}
+.draft-card > div:first-child{flex:1;min-width:200px}
+.draft-card:has(.draft-x){position:relative;padding-right:46px}
+.draft-x{position:absolute;top:8px;right:8px;font:inherit;font-size:22px;line-height:1;background:none;border:0;color:var(--muted);cursor:pointer;padding:4px 8px;border-radius:6px}
+.draft-x:hover{color:var(--ink);background:var(--surface)}
 
 /* Procedura guidata */
 .wiz{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px;max-width:1120px}

@@ -11,7 +11,7 @@ import * as archivio from "./archivio.js";
 import * as listini from "./listini.js";
 import { documenti, ultima, trova } from "./registro.js";
 import { apriModifica, caricaPdf } from "./riapertura.js";
-import { rigaDocumento, scaricaPdf } from "./elenco.js";
+import { rigaDocumento, scaricaPdf, filtra } from "./elenco.js";
 import { copia } from "./procedura.js";
 import { preparaAccesso, preparaPicker, accedi, esci, haToken, scegli, SessioneScaduta } from "./google.js";
 import { info, cerca, cercaPerNome, creaCartella, cestinaControllato, MIME_CARTELLA } from "./drive.js";
@@ -29,6 +29,7 @@ const ICONS = {
   contratti:'<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 17l2 1.5 4-3.5"/>',
   cortesia:'<path d="M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21z"/><path d="M9 8h6M9 12h6"/>',
   archivio:'<rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M5 13l2.5-8h9L19 13"/><path d="M7 16.5h.01M10.5 16.5h.01"/>',
+  listino:'<path d="M3 12.5V4a1 1 0 0 1 1-1h8.5l8.5 8.5-9 9z"/><circle cx="7.5" cy="7.5" r="1.4"/>',
   link:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.3 1.3"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3"/>',
   // Ingranaggio (16 dicembre 2026): la vecchia icona a raggi sembrava un sole e si confondeva con il tema chiaro.
   impostazioni:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
@@ -36,12 +37,13 @@ const ICONS = {
   scuro:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
-const NAV = [["home","Home"],["attrezzatura","Attrezzatura"],["preventivi","Preventivi"],["contratti","Contratti"],["cortesia","Copie di cortesia"]];
-const TAB_LABEL = {cortesia:"Cortesia"};
+const NAV = [["home","Home"],["attrezzatura","Attrezzatura"],["listino","Listini prezzi"],["preventivi","Preventivi"],["contratti","Contratti"],["cortesia","Copie di cortesia"]];
+const TAB_LABEL = {cortesia:"Cortesia", listino:"Listini"};
 // L'Archivio sta nella barra laterale; sul telefono è un'icona in alto (la barra in basso ha già cinque voci).
 $("#sideNav").innerHTML = [...NAV, ["archivio","Archivio"]].map(([k,l]) => `<a href="#${k}" data-nav="${k}">${icon(k)}${l}</a>`).join("");
 $("#sideNav2").innerHTML = `<a href="#link" data-nav="link">${icon("link")}I miei link</a><button type="button" class="tema-btn" id="sideTema" data-action="tema"></button><a href="#impostazioni" data-nav="impostazioni">${icon("impostazioni")}Impostazioni</a>`;
-$("#tabbar").innerHTML = NAV.map(([k,l]) => `<a href="#${k}" data-nav="${k}">${icon(k)}${TAB_LABEL[k]||l}</a>`).join("");
+// Sul telefono la barra in basso non ha Home (16 dicembre 2026): ci si torna toccando il logo in alto.
+$("#tabbar").innerHTML = NAV.filter(([k]) => k !== "home").map(([k,l]) => `<a href="#${k}" data-nav="${k}">${icon(k)}${TAB_LABEL[k]||l}</a>`).join("");
 $("#topSet").innerHTML = icon("impostazioni");
 $("#topArch").innerHTML = icon("archivio");
 $("#topArch").dataset.nav = "archivio";
@@ -115,7 +117,8 @@ function home(){
   const n = collegati(), tot = TUTTI_COLLEGAMENTI.length;
   const recenti = documenti().slice().sort((x, y) => ultima(y).data.localeCompare(ultima(x).data) || y.codice.localeCompare(x.codice)).slice(0, 5);
   const card = [preventivi.cardBozza(), contratti.cardBozza(), liste.cardBozza()].filter(Boolean);
-  if (n < tot) card.unshift(`<div class="draft-card"><div><strong>Collegamenti da completare</strong><div class="muted">${n} di ${tot} file e cartelle scelti in Impostazioni.</div></div><a class="btn primary" href="#impostazioni">Impostazioni</a></div>`);
+  // L'avviso dei collegamenti si chiude con la X e torna solo se il numero dei collegati cambia.
+  if (n < tot && store.get("fm-avviso-collegamenti") !== n) card.unshift(`<div class="draft-card"><div><strong>Collegamenti da completare</strong><div class="muted">${n} di ${tot} file e cartelle scelti in Impostazioni.</div></div><a class="btn primary" href="#impostazioni">Impostazioni</a><button class="draft-x" data-action="chiudi-collegamenti" aria-label="Chiudi l’avviso" title="Chiudi">×</button></div>`);
   return `<div class="page">
     <div class="page-head"><div><h1>Buongiorno, Filippo</h1><p>Cosa prepari oggi?</p></div></div>
     ${card.length ? `<div class="drafts">${card.join("")}</div>` : ""}
@@ -267,13 +270,14 @@ async function provaTemplate(){
 }
 
 /* ---------- Router ---------- */
-const TITLES = {home:"Home", attrezzatura:"Attrezzatura", "attrezzatura-nuova":"Attrezzatura", preventivi:"Preventivi", "preventivi-nuovo":"Preventivi", contratti:"Contratti", "contratti-nuovo":"Contratti", cortesia:"Copie di cortesia", "cortesia-verifica":"Copie di cortesia", archivio:"Archivio", listino:"Attrezzatura", link:"I miei link", impostazioni:"Impostazioni"};
+const TITLES = {home:"Home", attrezzatura:"Attrezzatura", "attrezzatura-nuova":"Attrezzatura", preventivi:"Preventivi", "preventivi-nuovo":"Preventivi", contratti:"Contratti", "contratti-nuovo":"Contratti", cortesia:"Copie di cortesia", "cortesia-verifica":"Copie di cortesia", archivio:"Archivio", listino:"Listini prezzi", link:"I miei link", impostazioni:"Impostazioni"};
 const PROCEDURE = {"attrezzatura-nuova": "attrezzatura", "preventivi-nuovo": "preventivi", "contratti-nuovo": "contratti", "cortesia-verifica": "cortesia"};
+let daCercare = "";
 function route(){
   if (!stato.impostazioni) return;
   let h = location.hash.slice(1) || "home";
   if (!TITLES[h]) h = "home";
-  const base = PROCEDURE[h] || (h === "listino" ? "attrezzatura" : h);
+  const base = PROCEDURE[h] || h;
   document.body.classList.toggle("in-wiz", !!PROCEDURE[h]);
   document.querySelectorAll("[data-nav]").forEach(a => { if (a.dataset.nav === base) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   $("#topTitle").textContent = TITLES[h];
@@ -295,6 +299,11 @@ function route(){
     TUTTI_COLLEGAMENTI.filter(c => stato.impostazioni.file[c.k] && !verifiche[c.k]).forEach(verifica);
   }
   window.scrollTo(0,0);
+  if (daCercare && (h === "attrezzatura" || h === "preventivi")){
+    const q = $("[data-filter]");
+    if (q){ q.value = daCercare; filtra(daCercare); }
+    daCercare = "";
+  }
 }
 window.addEventListener("hashchange", route);
 
@@ -304,6 +313,16 @@ document.addEventListener("click", e => {
   if (!a) return;
   const act = a.dataset.action;
   if (act === "tema"){ cambiaTema(); return; }
+  // Bozze in sospeso in Home: la X le scarta, dopo una conferma.
+  if (act === "bozza-scarta"){
+    const m = {lista: liste, preventivo: preventivi, contratto: contratti}[a.dataset.quale];
+    modal("Scartare la bozza?", `<p>${a.dataset.quale === "lista" ? "La lista in sospeso" : a.dataset.quale === "preventivo" ? "Il preventivo in sospeso" : "Il contratto in sospeso"} si perde e non si può recuperare. I documenti già generati non si toccano.</p>`,
+      [{label: "Annulla"}, {label: "Scarta", primary: true, fn: () => { m.scartaBozza(); route(); }}]);
+    return;
+  }
+  if (act === "chiudi-collegamenti"){ store.set("fm-avviso-collegamenti", collegati()); route(); return; }
+  // Dal preventivo alla sua lista ATT e viceversa: si apre la sezione con il codice già cercato.
+  if (act === "vai-doc"){ daCercare = a.dataset.codice; if (location.hash === "#" + a.dataset.sezione) route(); else location.hash = a.dataset.sezione; return; }
   if (liste.click(act, a) || preventivi.click(act, a) || contratti.click(act, a) || cortesia.click(act, a) || link.click(act, a) || archivio.click(act, a) || listini.click(act, a)) return;
   if (act === "modifica"){ e.preventDefault(); const d = trova(a.dataset.codice, a.dataset.tipo); if (d) apriModifica(d, +a.dataset.v); }
   else if (act === "carica-pdf") caricaPdf(a.dataset.tipo);
