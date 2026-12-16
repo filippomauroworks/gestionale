@@ -12,6 +12,7 @@ Otto template, uno per ogni documento che il gestionale genera. Il design è que
 | CDC — Copia di cortesia | Dal PDF di Fiscozen | CDC |
 | LIS — Listino prezzi | Servizi e kit, poi noleggio; anche solo noleggio | — |
 | INV — Lista attrezzatura completa | Inventario senza prezzi, con caselle | — |
+| LPS — Listino stand-up | Riprese di spettacoli stand-up: configurazioni ed extra (16 dicembre 2026) | — |
 
 ## Come portarli su Google Docs
 
@@ -173,6 +174,18 @@ Modalità di pagamento e note stanno nel **piè di pagina** (tabella a tre colon
 | `{{CAT.NOME}}`, `{{ART.NOME}}`, `{{ART.PREZZO}}` | Articoli scelti tra quelli con Noleggiabile = Sì e Attivo = Sì. Con prezzo di noleggio 0 il prezzo è `incluso` |
 | `{{#UTILIZZO}}` | Pagina dell'attrezzatura con i prezzi di utilizzo (11 dicembre 2026), dopo `{{/NOLEGGIO}}`, con l'interruzione di pagina sul marcatore come `{{#NOLEGGIO}}`. Solo nel listino attrezzatura |
 | `{{UCAT.NOME}}`, `{{UART.NOME}}`, `{{UART.GIORNATA}}`, `{{UART.MEZZA}}` | Articoli scelti con i prezzi di lavoro a giornata e mezza giornata: 0 è `incluso`, la mezza mancante è `—` |
+
+## LPS — Listino stand-up
+
+Dalle schede facoltative "Stand-up" e "Stand-up extra" del foglio Listino prezzi. I prezzi sono finali (rivalsa e bollo compresi): l'app non calcola niente. Stesso formato del LIS (`1.000,00 €`); un prezzo mancante lascia la cella vuota.
+
+| Segnaposto | Contenuto |
+|---|---|
+| `{{DATA_LISTINO}}` | Data dalle Impostazioni, come nel LIS |
+| `{{#STANDUP}}` | Tutta la sezione: sparisce se non c'è nessuna configurazione spuntata |
+| `{{SU.NOME}}`, `{{SU.DESCRIZIONE}}` | Configurazione (riga ripetuta; le due righe d'intestazione sopra restano una volta sola) |
+| `{{SU.MEZZA_RIPRESE}}`, `{{SU.MEZZA_MONTAGGIO}}`, `{{SU.GIORNATA_RIPRESE}}`, `{{SU.GIORNATA_MONTAGGIO}}` | 1 turno e 2 turni, solo riprese o con montaggio |
+| `{{SUX.NOME}}`, `{{SUX.DESCRIZIONE}}`, `{{SUX.PREZZO}}` | Extra (riga ripetuta). Il prezzo è il testo della colonna Prezzo com'è scritto (`180 € · 300 €`, `40 € cad.`); un numero diventa `40,00 €`; vuoto = cella vuota, si quota a forfait |
 
 ## INV — Lista attrezzatura completa
 

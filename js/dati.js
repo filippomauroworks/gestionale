@@ -27,7 +27,8 @@ export const COLLEGAMENTI = [
     {k: "tplCtr", tipo: "documento", nome: "CTR — Contratto"},
     {k: "tplCdc", tipo: "documento", nome: "CDC — Copia di cortesia"},
     {k: "tplLis", tipo: "documento", nome: "LIS — Listino prezzi"},
-    {k: "tplInv", tipo: "documento", nome: "INV — Lista attrezzatura completa"}
+    {k: "tplInv", tipo: "documento", nome: "INV — Lista attrezzatura completa"},
+    {k: "tplLps", tipo: "documento", nome: "LPS — Listino stand-up"}
   ]}
 ];
 export const TUTTI_COLLEGAMENTI = COLLEGAMENTI.flatMap(g => g.voci);

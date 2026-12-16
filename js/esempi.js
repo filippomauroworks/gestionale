@@ -137,5 +137,9 @@ export const PROVE = [
     NOTE: "Regime forfettario: operazione in franchigia IVA e senza ritenuta d'acconto Art.1 c.54-89 L.190/2014\nImposta di bollo assolta in modo virtuale"}},
   {k: "tplLis", nome: "Listino completo", dati: LISTINO},
   {k: "tplLis", nome: "Listino solo noleggio", dati: {...LISTINO, SERVIZI: false}},
+  {k: "tplLps", nome: "Listino stand-up", dati: {DATA_LISTINO: "1 gennaio 2027", STANDUP: true,
+    SU: [{NOME: "Configurazione A", DESCRIZIONE: "Descrizione d’esempio", MEZZA_RIPRESE: "100,00 €", MEZZA_MONTAGGIO: "200,00 €", GIORNATA_RIPRESE: "300,00 €", GIORNATA_MONTAGGIO: "1.000,00 €"},
+      {NOME: "Configurazione B", DESCRIZIONE: "", MEZZA_RIPRESE: "", MEZZA_MONTAGGIO: "250,00 €", GIORNATA_RIPRESE: "", GIORNATA_MONTAGGIO: "1.200,00 €"}],
+    SUX: [{NOME: "Extra con prezzo", DESCRIZIONE: "Descrizione d’esempio", PREZZO: "10 € cad."}, {NOME: "Extra a forfait", DESCRIZIONE: "Senza prezzo", PREZZO: ""}]}},
   {k: "tplInv", nome: "Lista attrezzatura completa", dati: {DATA: "25 ottobre 2026", CAT: ARTICOLI, N_ARTICOLI: "8"}}
 ];

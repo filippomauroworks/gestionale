@@ -22,6 +22,7 @@ const TIPI = [
   {k: "servizi", titolo: "Listino servizi", nota: "Servizi e kit attrezzatura con operatore", file: "ListinoServizi"},
   {k: "noleggio", titolo: "Listino noleggio", nota: "Attrezzatura a noleggio, prezzo al giorno", file: "ListinoNoleggio"},
   {k: "utilizzo", titolo: "Listino attrezzatura", nota: "Attrezzatura con i prezzi di utilizzo, giornata e mezza giornata", file: "ListinoAttrezzatura"},
+  {k: "standup", titolo: "Listino stand-up", nota: "Riprese di spettacoli stand-up: configurazioni ed extra, prezzi finali", file: "ListinoStandup"},
   {k: "inventario", titolo: "Lista attrezzatura", nota: "Tutta l’attrezzatura, senza prezzi", file: "Inventario"}
 ];
 const P = {tipo: "completo", L: null};
@@ -69,6 +70,14 @@ function gruppi(tipo, l){
       const voci = articoliDi(l, cat, () => true).map(a => ({k: "A:" + a.id, a, nome: a.nome, det: "× " + a.q, def: true}));
       if (voci.length) out.push({sezione: "Attrezzatura", titolo: cat, voci});
     }
+  // Stand-up: dalle schede "Stand-up" e "Stand-up extra" del listino. Prezzi finali, mancante = cella vuota.
+  if (tipo === "standup"){
+    const su = (l.standup || []).map(c => ({k: "U:" + c.nome, c, nome: c.nome, def: true,
+      det: [prezzoSu(c.mezzaRiprese), prezzoSu(c.mezzaMontaggio), prezzoSu(c.giornataRiprese), prezzoSu(c.giornataMontaggio)].map(p => p || "—").join(" · ")}));
+    const sux = (l.standupExtra || []).map(x => ({k: "X:" + x.nome, x, nome: x.nome, det: prezzoExtra(x.prezzo) || "a forfait", def: true}));
+    if (su.length) out.push({sezione: "Stand-up", titolo: "Configurazioni", voci: su});
+    if (sux.length) out.push({sezione: "Stand-up", titolo: "Extra", voci: sux});
+  }
   for (const g of out){ g.fam = famiglia(tipo, g); g.voci = ordina(g.fam, g.titolo, g.voci); }
   return out;
 }
@@ -80,6 +89,17 @@ function gruppi(tipo, l){
    (inventario): il completo e il listino noleggio condividono l'ordine. Le voci che nell'ordine salvato non
    ci sono (nuove nel foglio) vanno in fondo alla categoria, nell'ordine del foglio. */
 const famiglia = (tipo, g) => g.sezione === "Servizi" ? "servizi" : listaManuali(tipo) || tipo;
+const prezzoSu = c => c === null || Number.isNaN(c) ? "" : eur(c);
+// Prezzo di un extra: un numero si scrive come gli altri prezzi, il testo resta com'è.
+const prezzoExtra = v => typeof v === "number" ? eur(Math.round(v * 100)) : String(v ?? "").trim();
+function datiStandup(l, dal){
+  const G = gruppi("standup", l), scelti = t => G.find(g => g.titolo === t)?.voci.filter(v => incluso("standup", v)) || [];
+  const SU = scelti("Configurazioni").map(({c}) => ({NOME: c.nome, DESCRIZIONE: c.descrizione,
+    MEZZA_RIPRESE: prezzoSu(c.mezzaRiprese), MEZZA_MONTAGGIO: prezzoSu(c.mezzaMontaggio),
+    GIORNATA_RIPRESE: prezzoSu(c.giornataRiprese), GIORNATA_MONTAGGIO: prezzoSu(c.giornataMontaggio)}));
+  const SUX = scelti("Extra").map(({x}) => ({NOME: x.nome, DESCRIZIONE: x.descrizione, PREZZO: prezzoExtra(x.prezzo)}));
+  return {DATA_LISTINO: dataLunga(dal), STANDUP: SU.length ? true : "", SU, SUX};
+}
 function ordina(fam, titolo, voci){
   const o = stato.impostazioni.listiniOrdine?.[fam]?.[titolo];
   if (!o?.length) return voci;
@@ -179,7 +199,7 @@ export async function vistaListini(view){
 }
 
 // Per le prove in locale: la schermata con un listino già letto.
-export function disegnaCon(view, L){ P.L = L; disegna(view); return {gruppi: t => gruppi(t, L), dati: (t, dal) => datiListino(t, L, dal), inventario: () => datiInventario(L)}; }
+export function disegnaCon(view, L){ P.L = L; disegna(view); return {gruppi: t => gruppi(t, L), dati: (t, dal) => t === "standup" ? datiStandup(L, dal) : datiListino(t, L, dal), inventario: () => datiInventario(L)}; }
 
 function disegna(view = $("#view")){
   const dal = stato.impostazioni.listinoDal, G = gruppi(P.tipo, P.L);
@@ -200,7 +220,7 @@ function disegna(view = $("#view")){
     <div class="page-head"><div><h1>Scarica un listino</h1><p>${P.tipo === "inventario" ? "Lista di oggi, senza prezzi." : dal ? "Listino valido dal " + dataLunga(dal) + "." : "Data del listino da impostare in Impostazioni."}</p></div></div>
     <div class="lst-tipi">${TIPI.map(t => opzione("data-ltipo", "tipo", t.k, P.tipo, t.titolo, t.nota)).join("")}</div>
     <p class="muted lst-nota">Le spunte e l’ordine partono dal foglio${P.tipo === "completo" || P.tipo === "servizi" ? " (servizi con Nel listino = Sì)" : P.tipo === "utilizzo" ? " (articoli con un prezzo di lavoro)" : ""}. Trascina ⠿ per cambiare l’ordine dentro una categoria. Quello che cambi resta salvato. <button class="btn small" data-action="lst-ripristina">Torna al foglio</button></p>
-    ${corpo || `<p class="empty">Nessuna voce nel foglio per questo listino.</p>`}
+    ${corpo || `<p class="empty">${P.tipo === "standup" ? "Nel foglio Listino prezzi mancano le schede “Stand-up” e “Stand-up extra”, oppure sono vuote." : "Nessuna voce nel foglio per questo listino."}</p>`}
     ${listaManuali(P.tipo) ? `<div class="man-add lst-altra"><button class="btn small" data-action="lst-manadd" data-cat="">Aggiungi a mano in un’altra categoria</button><span class="muted">Le voci aggiunte a mano restano nei dati dell’app, non nel foglio.</span></div>` : ""}
     <p class="err" id="lstErr" role="alert"></p>
     <div class="wiz-foot lst-foot"><span class="muted" id="lstConto"></span><button class="btn primary" data-action="lst-scarica">Scarica PDF</button></div>
@@ -251,8 +271,9 @@ async function scarica(){
   const tipo = P.tipo, T = TIPI.find(t => t.k === tipo), f = stato.impostazioni.file, dal = stato.impostazioni.listinoDal;
   const inv = tipo === "inventario";
   try {
-    const tpl = inv ? f.tplInv : f.tplLis;
-    if (!tpl) throw new CollegamentoMancante(inv ? "Template INV — Lista attrezzatura completa" : "Template LIS — Listino prezzi");
+    const su = tipo === "standup";
+    const tpl = inv ? f.tplInv : su ? f.tplLps : f.tplLis;
+    if (!tpl) throw new CollegamentoMancante(inv ? "Template INV — Lista attrezzatura completa" : su ? "Template LPS — Listino stand-up" : "Template LIS — Listino prezzi");
     if (!inv && !dal){ modal("Manca la data del listino", "<p>Imposta “Listino valido dal” in Impostazioni: compare in testa al listino.</p>", [{label: "Chiudi"}, {label: "Vai alle Impostazioni", primary: true, fn: () => { location.hash = "impostazioni"; }}]); return; }
     const errMan = erroreManuali(tipo, gruppi(tipo, P.L));
     if (errMan){ $("#lstErr").textContent = errMan; return; }
@@ -261,8 +282,8 @@ async function scarica(){
     passo("Leggo il foglio Attrezzatura");
     ricarica();
     const l = P.L = await listino();
-    const dati = inv ? datiInventario(l) : datiListino(tipo, l, dal);
-    if (inv ? !dati.CAT.length : !(dati.SERVIZI || dati.NOLEGGIO || dati.UTILIZZO)){ closeModal(); toast("Nessuna voce inclusa: spunta almeno una voce."); return; }
+    const dati = inv ? datiInventario(l) : su ? datiStandup(l, dal) : datiListino(tipo, l, dal);
+    if (inv ? !dati.CAT.length : su ? !dati.SU.length : !(dati.SERVIZI || dati.NOLEGGIO || dati.UTILIZZO)){ closeModal(); toast("Nessuna voce inclusa: spunta almeno una voce."); return; }
     const nome = `${T.file}_FilippoMauro_${inv ? oggi() : dal}`;
     passo("Preparo la cartella");
     const cart = (await cercaPerNome("Listini e inventario", {parent: stato.cartella, mime: MIME_CARTELLA}))[0] || await creaCartella("Listini e inventario", stato.cartella);
@@ -275,7 +296,7 @@ async function scarica(){
       const quando = new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "_").replace(":", "-");
       for (const v of vecchi) await archivia(v.id, cart.id, arch.id, v.name.replace(/(\.pdf)?$/, `_archiviato_${quando}$1`));
     }
-    const r = await generaDocumento({template: tpl.id, cartella: cart.id, nome, dati, prima: dati.SERVIZI && !dati.KIT.length ? togliKit : null}, passo);
+    const r = await generaDocumento({template: tpl.id, cartella: cart.id, nome, dati, prima: dati.SERVIZI && !dati.KIT?.length ? togliKit : null}, passo);
     passo("Scarico il PDF");
     await scaricaPdf(r.pdf.id, nome);
     closeModal();

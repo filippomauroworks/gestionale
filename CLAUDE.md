@@ -60,6 +60,7 @@ L'app legge le colonne **per nome di intestazione**, mai per posizione. Salta le
 
 - **I miei link** (scheda facoltativa, 18 novembre 2026): Servizio, Link. Alimenta la sezione "I miei link" dell'app; una riga senza link compare spenta ("Link da aggiungere nel foglio").
 - **Fasce di prezzo** (scheda facoltativa, 11 dicembre 2026): Servizio (ID del foglio Servizi), Fino a, Prezzo, Prezzo per unità oltre, Unità (es. `foto`). Una riga per fascia; "Fino a" vuoto è la fascia oltre l'ultima soglia, dove si aggiunge il prezzo per ogni unità in più (post-produzione foto: fino a 100 → 100 €, 101–200 → 180 €, 201–300 → 250 €, oltre 300 → 250 € + 0,75 € a foto oltre la 300ª). Calcolo in `prezzoFasce` e testo in `testoFasce` (`js/calcoli.js`).
+- **Stand-up** e **Stand-up extra** (schede facoltative, 16 dicembre 2026), per il listino stand-up. Stand-up: Nome, Descrizione per il cliente, Mezza riprese, Mezza con montaggio, Giornata riprese, Giornata con montaggio. Stand-up extra: Nome, Descrizione per il cliente, Prezzo (testo libero, es. `180 € · 300 €`; vuoto = a forfait). Eccezione alla regola sotto: questi prezzi sono finali, già comprensivi di rivalsa e bollo.
 
 Tutti i prezzi nei fogli sono al netto della rivalsa del 4% e del bollo.
 
@@ -82,7 +83,7 @@ Tutti i prezzi nei fogli sono al netto della rivalsa del 4% e del bollo.
 | Archivio contratti | Contratti |
 | Archivio liste attrezzatura | Liste ATT |
 | Archivio copie di cortesia | Copie di cortesia |
-| Template | Gli 8 template, ciascuno scelto singolarmente |
+| Template | I 9 template (8 più LPS, il listino stand-up), ciascuno scelto singolarmente |
 
 In ogni archivio l'app crea una sottocartella per cliente chiamata `CLI-001 – Ragione sociale` e la ritrova tramite l'ID, così un cambio di ragione sociale non la perde. Per le liste senza cliente la sottocartella è "Lavori personali".
 
@@ -137,14 +138,14 @@ Come nel prototipo.
   - pannello laterale live (a destra su desktop, a scomparsa dal basso su mobile).
 - **Attrezzatura**, "Scarica un listino" (`js/listini.js`, pagina `#listino`, 11 dicembre 2026): si sceglie il tipo e, voce per voce o per gruppo, cosa includere.
   - Nella pagina dei servizi solo giornata e mezza giornata: il prezzo orario non va nel listino (11 dicembre 2026; resta nel preventivo). Un servizio senza giornata né mezza è "su preventivo".
-  - Tipi: listino completo (servizi e kit, poi noleggio), listino servizi (servizi e kit), listino noleggio, listino attrezzatura (prezzi di utilizzo: Prezzo lavoro giornata e mezza giornata; mezza mancante = trattino, 0 = "incluso"), lista attrezzatura senza prezzi.
+  - Tipi: listino completo (servizi e kit, poi noleggio), listino servizi (servizi e kit), listino noleggio, listino attrezzatura (prezzi di utilizzo: Prezzo lavoro giornata e mezza giornata; mezza mancante = trattino, 0 = "incluso"), lista attrezzatura senza prezzi, listino stand-up (template LPS, `ListinoStandup_FilippoMauro_<data listino>`: configurazioni ed extra dalle schede Stand-up, prezzi finali scritti come nel LIS, mancante = cella vuota).
   - Le spunte partono dal foglio: servizi con Nel listino = Sì, kit attivi, articoli Noleggiabile = Sì (noleggio), articoli con un prezzo di lavoro (utilizzo), tutti (inventario). Le scelte diverse dal foglio stanno in `impostazioni.json` (`listini: {tipo: {"S:PRO-001": false, "A:CAM-002": true, "K:Base": false}}`); "Torna al foglio" le cancella.
   - Nomi: `Listino_`, `ListinoServizi_`, `ListinoNoleggio_`, `ListinoAttrezzatura_` + `FilippoMauro_<data listino>`, `Inventario_FilippoMauro_<oggi>`.
   - Voci scritte a mano (11 dicembre 2026), per esempio attrezzatura non sua: nel listino noleggio (anche nella parte noleggio del completo) e nel listino attrezzatura, "Aggiungi a mano" sotto ogni categoria o in un'altra categoria scritta a mano ("Altro" se vuota). Nome e prezzo al giorno (noleggio) o prezzi a giornata e mezza (attrezzatura; mezza vuota = trattino, 0 = incluso). Stanno in `impostazioni.json`, `listiniManuali: {noleggio: [...], utilizzo: [...]}`, mai nel foglio, con la spunta `M:<id>` come le altre voci. Non passano al preventivo, che ha già il suo "Aggiungi a mano".
   - Ordine delle voci (12 dicembre 2026): dentro ogni categoria le voci, del foglio e a mano, si trascinano con la maniglia ⠿ (mouse e dito). L'ordine va nel PDF e resta in `impostazioni.json`, `listiniOrdine: {famiglia: {categoria: [chiavi]}}`, con famiglia `servizi` (servizi e kit), `noleggio` (condivisa da completo e listino noleggio), `utilizzo` o `inventario`. Le voci nuove del foglio finiscono in fondo alla categoria. "Torna al foglio" ripristina anche l'ordine.
   - Senza kit spuntati (12 dicembre 2026) l'app toglie dal listino tutta la parte dei kit, titolo e testo compresi, prima di compilare (`togliKit` in `js/impagina.js`, chiamata da `generaDocumento` con l'opzione `prima`). Nessuna modifica al template.
 - **Impostazioni**:
-  - Picker per Sheet Clienti, Sheet Attrezzatura, Sheet Archivio, le 4 cartelle archivio e gli 8 template;
+  - Picker per Sheet Clienti, Sheet Attrezzatura, Sheet Archivio, le 4 cartelle archivio e i 9 template;
   - etichetta del 4% ("Rivalsa INPS 4%");
   - maggiorazione sulle spese (26%);
   - data "Listino valido dal";
