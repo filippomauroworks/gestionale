@@ -30,14 +30,17 @@ const ICONS = {
   cortesia:'<path d="M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21z"/><path d="M9 8h6M9 12h6"/>',
   archivio:'<rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M5 13l2.5-8h9L19 13"/><path d="M7 16.5h.01M10.5 16.5h.01"/>',
   link:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.3 1.3"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3"/>',
-  impostazioni:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>'
+  // Ingranaggio (16 dicembre 2026): la vecchia icona a raggi sembrava un sole e si confondeva con il tema chiaro.
+  impostazioni:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  chiaro:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  scuro:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>'
 };
 const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const NAV = [["home","Home"],["attrezzatura","Attrezzatura"],["preventivi","Preventivi"],["contratti","Contratti"],["cortesia","Copie di cortesia"]];
 const TAB_LABEL = {cortesia:"Cortesia"};
 // L'Archivio sta nella barra laterale; sul telefono è un'icona in alto (la barra in basso ha già cinque voci).
 $("#sideNav").innerHTML = [...NAV, ["archivio","Archivio"]].map(([k,l]) => `<a href="#${k}" data-nav="${k}">${icon(k)}${l}</a>`).join("");
-$("#sideNav2").innerHTML = `<a href="#link" data-nav="link">${icon("link")}I miei link</a><a href="#impostazioni" data-nav="impostazioni">${icon("impostazioni")}Impostazioni</a>`;
+$("#sideNav2").innerHTML = `<a href="#link" data-nav="link">${icon("link")}I miei link</a><button type="button" class="tema-btn" id="sideTema" data-action="tema"></button><a href="#impostazioni" data-nav="impostazioni">${icon("impostazioni")}Impostazioni</a>`;
 $("#tabbar").innerHTML = NAV.map(([k,l]) => `<a href="#${k}" data-nav="${k}">${icon(k)}${TAB_LABEL[k]||l}</a>`).join("");
 $("#topSet").innerHTML = icon("impostazioni");
 $("#topArch").innerHTML = icon("archivio");
@@ -47,12 +50,30 @@ $("#topLink").dataset.nav = "link";
 $("#topSet").dataset.nav = "impostazioni";
 
 /* ---------- Tema ---------- */
+/* Il tasto sole/luna (barra laterale e, sul telefono, in alto) mostra il tema in uso e passa all'altro.
+   Con "Automatico" il tema segue il sistema; toccando il tasto si sceglie chiaro o scuro, che restano
+   salvati come in Impostazioni (dove si torna ad Automatico). */
+const scuroDiSistema = matchMedia("(prefers-color-scheme: dark)");
+const temaInUso = () => { const t = stato.impostazioni?.tema || store.get("fm-tema", "auto"); return t === "auto" ? (scuroDiSistema.matches ? "dark" : "light") : t; };
 function applyTheme(){
   const t = stato.impostazioni?.tema || store.get("fm-tema", "auto");
   if (t === "auto") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", t);
+  const scuro = temaInUso() === "dark", dopo = scuro ? "Passa alla modalità chiara" : "Passa alla modalità scura";
+  for (const b of document.querySelectorAll("[data-action='tema']")){
+    b.innerHTML = icon(scuro ? "scuro" : "chiaro") + (b.id === "sideTema" ? (scuro ? "Modalità scura" : "Modalità chiara") : "");
+    b.title = dopo; b.setAttribute("aria-label", dopo);
+  }
 }
 applyTheme();
+scuroDiSistema.addEventListener("change", applyTheme);
+function cambiaTema(){
+  const t = temaInUso() === "dark" ? "light" : "dark";
+  store.set("fm-tema", t);
+  if (stato.impostazioni){ stato.impostazioni.tema = t; salvaImpostazioniDopo(e => gestisciErrore(e)); }
+  applyTheme();
+  document.querySelectorAll("input[name='tema']").forEach(x => { x.checked = x.value === t; });
+}
 
 /* ---------- Accesso ---------- */
 function mostraLogin(msg = ""){
@@ -281,6 +302,7 @@ document.addEventListener("click", e => {
   const a = e.target.closest("[data-action]");
   if (!a) return;
   const act = a.dataset.action;
+  if (act === "tema"){ cambiaTema(); return; }
   if (liste.click(act, a) || preventivi.click(act, a) || contratti.click(act, a) || cortesia.click(act, a) || link.click(act, a) || archivio.click(act, a) || listini.click(act, a)) return;
   if (act === "modifica"){ e.preventDefault(); const d = trova(a.dataset.codice, a.dataset.tipo); if (d) apriModifica(d, +a.dataset.v); }
   else if (act === "carica-pdf") caricaPdf(a.dataset.tipo);
